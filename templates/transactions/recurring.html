@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}รายการประจำ{% endblock %}
+
+{% block content %}
+  <div class="mb-5">
+    <h1 class="text-xl font-semibold text-ink">รายการประจำ</h1>
+    <p class="text-xs text-ink-muted mt-0.5">{{ workspace.label|default:"ส่วนตัว" }} &middot; สร้างรายการอัตโนมัติตามรอบ</p>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- Rules List -->
+    <div class="lg:col-span-7 surface-card overflow-hidden">
+      {% if rules %}
+        <div class="divide-y divide-line">
+          {% for rule in rules %}
+            <div class="p-4 flex items-center justify-between gap-3 {% if not rule.is_active %}opacity-60{% endif %}">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                      style="background-color: {{ rule.category.color_hex }}1A; color: {{ rule.category.color_hex }};">
+                  <i data-lucide="{{ rule.category.icon }}" class="w-4 h-4"></i>
+                </span>
+                <div class="min-w-0">
+                  <div class="text-sm font-medium text-ink truncate">{{ rule.title }}</div>
+                  <div class="text-[11px] text-ink-muted flex flex-wrap items-center gap-x-1.5">
+                    <span>{{ rule.get_frequency_display }}</span>
+                    <span>&middot;</span>
+                    <span>{{ rule.wallet.name }}</span>
+                    <span>&middot;</span>
+                    <span class="tabular-nums">ถัดไป {{ rule.next_run_date|date:"d/m/Y" }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-sm font-semibold tabular-nums {% if rule.type == 'INCOME' %}text-income{% else %}text-expense{% endif %}">
+                  {% if rule.type == "INCOME" %}+{% else %}-{% endif %}{{ rule.amount|floatformat:"2g" }}
+                </span>
+
+                <form method="post" action="{% url 'transactions:recurring_toggle' rule.id %}">
+                  {% csrf_token %}
+                  <button type="submit"
+                          class="px-2 py-1 rounded-md border text-[11px] font-medium transition-colors {% if rule.is_active %}bg-income-tint border-income/30 text-income{% else %}bg-slate-100 border-line text-ink-muted{% endif %}">
+                    {% if rule.is_active %}เปิด{% else %}ปิด{% endif %}
+                  </button>
+                </form>
+
+                <form method="post" action="{% url 'transactions:recurring_delete' rule.id %}"
+                      onsubmit="return confirm('ยืนยันการลบรายการประจำนี้?');">
+                  {% csrf_token %}
+                  <button type="submit" title="ลบ"
+                          class="p-1.5 rounded-lg text-ink-muted hover:text-expense hover:bg-expense-tint">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="py-14 text-center text-ink-muted">
+          <i data-lucide="repeat" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+          <p class="text-xs">ยังไม่มีรายการประจำ</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Create Form -->
+    <form method="post" action="{% url 'transactions:recurring_create' %}"
+          x-data="{ freq: 'MONTHLY' }"
+          class="lg:col-span-5 surface-card p-5 space-y-3.5 self-start">
+      {% csrf_token %}
+      <h2 class="text-sm font-semibold text-ink">เพิ่มรายการประจำ</h2>
+
+      <div>
+        <label class="block text-[11px] text-ink-muted mb-1">ชื่อรายการ</label>
+        <input type="text" name="title" required placeholder="เช่น ค่าเช่าห้อง, ค่าเน็ต"
+               class="w-full h-9 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[11px] text-ink-muted mb-1">ประเภท</label>
+          <select name="type" class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+            <option value="EXPENSE">รายจ่าย</option>
+            <option value="INCOME">รายรับ</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-ink-muted mb-1">จำนวนเงิน (บาท)</label>
+          <input type="number" step="0.01" min="0.01" name="amount" required placeholder="0.00"
+                 class="w-full h-9 px-3 rounded-lg border border-line bg-surface text-sm tabular-nums text-ink">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[11px] text-ink-muted mb-1">กระเป๋าเงิน</label>
+          <select name="wallet" required class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+            {% for w in active_wallets %}
+              <option value="{{ w.id }}">{{ w.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-ink-muted mb-1">หมวดหมู่</label>
+          <select name="category" required class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+            {% for cat in active_categories %}
+              <option value="{{ cat.id }}">{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[11px] text-ink-muted mb-1">ความถี่</label>
+          <select name="frequency" x-model="freq" class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+            <option value="DAILY">รายวัน</option>
+            <option value="WEEKLY">รายสัปดาห์</option>
+            <option value="MONTHLY">รายเดือน</option>
+          </select>
+        </div>
+        <div x-show="freq === 'MONTHLY'">
+          <label class="block text-[11px] text-ink-muted mb-1">วันที่ของเดือน (1-31)</label>
+          <input type="number" min="1" max="31" name="day_of_month" placeholder="เช่น 1 หรือ 25"
+                 class="w-full h-9 px-3 rounded-lg border border-line bg-surface text-sm tabular-nums text-ink">
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-ink-muted mb-1">เริ่มรันวันที่</label>
+        <input type="date" name="next_run_date" value="{{ today_iso }}" required
+               class="w-full h-9 px-3 rounded-lg border border-line bg-surface text-sm tabular-nums text-ink">
+      </div>
+
+      <button type="submit"
+              class="w-full h-9 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium transition-colors">
+        บันทึกรายการประจำ
+      </button>
+    </form>
+  </div>
+{% endblock %}

@@ -1,0 +1,192 @@
+<div id="tx-table-container"
+     hx-get="{{ request.get_full_path }}"
+     hx-trigger="txUpdated from:body"
+     hx-target="#tx-table-container"
+     hx-swap="outerHTML">
+
+  <!-- Filtered Totals Strip -->
+  <div class="grid grid-cols-3 gap-3 mb-4">
+    <div class="surface-card px-3.5 py-2.5">
+      <div class="text-[11px] text-ink-muted">รายรับรวม</div>
+      <div class="text-sm sm:text-base font-semibold text-income tabular-nums">+{{ total_income|floatformat:"2g" }}</div>
+    </div>
+    <div class="surface-card px-3.5 py-2.5">
+      <div class="text-[11px] text-ink-muted">รายจ่ายรวม</div>
+      <div class="text-sm sm:text-base font-semibold text-expense tabular-nums">-{{ total_expense|floatformat:"2g" }}</div>
+    </div>
+    <div class="surface-card px-3.5 py-2.5">
+      <div class="text-[11px] text-ink-muted">สุทธิ</div>
+      <div class="text-sm sm:text-base font-semibold tabular-nums {% if total_net >= 0 %}text-income{% else %}text-expense{% endif %}">
+        {% if total_net > 0 %}+{% endif %}{{ total_net|floatformat:"2g" }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Table / Cards -->
+  <div class="surface-card overflow-hidden">
+    {% if transactions %}
+      <!-- Desktop Table -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-canvas border-b border-line text-left text-xs font-medium text-ink-muted">
+              <th class="px-4 py-3">วันที่</th>
+              <th class="px-4 py-3">รายการ / หมวดหมู่</th>
+              <th class="px-4 py-3">กระเป๋าเงิน</th>
+              {% if workspace.scope == "HOUSEHOLD" %}
+                <th class="px-4 py-3">ผู้บันทึก</th>
+              {% endif %}
+              <th class="px-4 py-3 text-right">จำนวนเงิน</th>
+              <th class="px-4 py-3 text-right w-24">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line">
+            {% for tx in transactions %}
+              <tr class="hover:bg-slate-50/70 transition-colors">
+                <td class="px-4 py-3 text-xs text-ink-secondary tabular-nums whitespace-nowrap">
+                  {{ tx.transaction_date|date:"d/m/Y" }}
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex items-center gap-2.5">
+                    {% if tx.type == "TRANSFER" %}
+                      <span class="w-8 h-8 rounded-lg bg-transfer-tint text-transfer flex items-center justify-center shrink-0">
+                        <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+                      </span>
+                      <div>
+                        <div class="font-medium text-ink">โอนเงิน</div>
+                        <div class="text-xs text-ink-muted">{{ tx.note|default:"ย้ายระหว่างกระเป๋า" }}</div>
+                      </div>
+                    {% else %}
+                      <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                            style="background-color: {{ tx.category.color_hex|default:'#64748B' }}1A; color: {{ tx.category.color_hex|default:'#64748B' }};">
+                        <i data-lucide="{{ tx.category.icon|default:'circle-dot' }}" class="w-4 h-4"></i>
+                      </span>
+                      <div>
+                        <div class="font-medium text-ink">{{ tx.note|default:tx.category.name }}</div>
+                        <div class="text-xs text-ink-muted">{{ tx.category.name }}</div>
+                      </div>
+                    {% endif %}
+                  </div>
+                </td>
+                <td class="px-4 py-3 text-xs text-ink-secondary whitespace-nowrap">
+                  {% if tx.type == "TRANSFER" %}
+                    {{ tx.wallet.name }} &rarr; {{ tx.destination_wallet.name }}
+                  {% else %}
+                    {{ tx.wallet.name }}
+                  {% endif %}
+                </td>
+                {% if workspace.scope == "HOUSEHOLD" %}
+                  <td class="px-4 py-3 text-xs text-ink-secondary whitespace-nowrap">
+                    {{ tx.created_by.get_full_name|default:tx.created_by.username }}
+                  </td>
+                {% endif %}
+                <td class="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap {% if tx.type == 'INCOME' %}text-income{% elif tx.type == 'EXPENSE' %}text-expense{% else %}text-transfer{% endif %}">
+                  {% if tx.type == "INCOME" %}+{% elif tx.type == "EXPENSE" %}-{% endif %}{{ tx.amount|floatformat:"2g" }}
+                </td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1">
+                    <a href="{% url 'transactions:update' tx.id %}" title="แก้ไข"
+                       class="p-1.5 rounded-lg text-ink-muted hover:text-brand hover:bg-brand-tint transition-colors">
+                      <i data-lucide="pencil" class="w-4 h-4"></i>
+                    </a>
+                    <button type="button"
+                            hx-post="{% url 'transactions:delete' tx.id %}"
+                            hx-confirm="ยืนยันการลบรายการนี้?"
+                            hx-swap="none"
+                            title="ลบ"
+                            class="p-1.5 rounded-lg text-ink-muted hover:text-expense hover:bg-expense-tint transition-colors">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mobile Stacked Cards -->
+      <div class="md:hidden divide-y divide-line">
+        {% for tx in transactions %}
+          <div class="p-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              {% if tx.type == "TRANSFER" %}
+                <span class="w-9 h-9 rounded-lg bg-transfer-tint text-transfer flex items-center justify-center shrink-0">
+                  <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+                </span>
+              {% else %}
+                <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                      style="background-color: {{ tx.category.color_hex|default:'#64748B' }}1A; color: {{ tx.category.color_hex|default:'#64748B' }};">
+                  <i data-lucide="{{ tx.category.icon|default:'circle-dot' }}" class="w-4 h-4"></i>
+                </span>
+              {% endif %}
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-ink truncate">
+                  {% if tx.type == "TRANSFER" %}
+                    {{ tx.wallet.name }} &rarr; {{ tx.destination_wallet.name }}
+                  {% else %}
+                    {{ tx.note|default:tx.category.name }}
+                  {% endif %}
+                </div>
+                <div class="text-[11px] text-ink-muted truncate tabular-nums">
+                  {{ tx.transaction_date|date:"d/m/Y" }} &middot; {{ tx.wallet.name }}
+                  {% if workspace.scope == "HOUSEHOLD" %}&middot; {{ tx.created_by.username }}{% endif %}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              <span class="text-sm font-semibold tabular-nums {% if tx.type == 'INCOME' %}text-income{% elif tx.type == 'EXPENSE' %}text-expense{% else %}text-transfer{% endif %}">
+                {% if tx.type == "INCOME" %}+{% elif tx.type == "EXPENSE" %}-{% endif %}{{ tx.amount|floatformat:"2g" }}
+              </span>
+              <div class="flex items-center gap-1">
+                <a href="{% url 'transactions:update' tx.id %}" class="p-1 text-ink-muted hover:text-brand">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </a>
+                <button type="button"
+                        hx-post="{% url 'transactions:delete' tx.id %}"
+                        hx-confirm="ยืนยันการลบรายการนี้?"
+                        hx-swap="none"
+                        class="p-1 text-ink-muted hover:text-expense">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      <!-- Pagination -->
+      {% if page_obj.has_other_pages %}
+        <div class="px-4 py-3 border-t border-line bg-canvas flex items-center justify-between text-xs text-ink-secondary">
+          <span class="tabular-nums">หน้า {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+          <div class="flex items-center gap-1.5">
+            {% if page_obj.has_previous %}
+              <button type="button"
+                      hx-get="{% url 'transactions:list' %}?page={{ page_obj.previous_page_number }}&q={{ filters.q }}&type={{ filters.type }}&category={{ filters.category }}&wallet={{ filters.wallet }}&member={{ filters.member }}&date_from={{ filters.date_from }}&date_to={{ filters.date_to }}"
+                      hx-target="#tx-table-container"
+                      hx-swap="outerHTML"
+                      class="px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-slate-50">
+                ก่อนหน้า
+              </button>
+            {% endif %}
+            {% if page_obj.has_next %}
+              <button type="button"
+                      hx-get="{% url 'transactions:list' %}?page={{ page_obj.next_page_number }}&q={{ filters.q }}&type={{ filters.type }}&category={{ filters.category }}&wallet={{ filters.wallet }}&member={{ filters.member }}&date_from={{ filters.date_from }}&date_to={{ filters.date_to }}"
+                      hx-target="#tx-table-container"
+                      hx-swap="outerHTML"
+                      class="px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-slate-50">
+                ถัดไป
+              </button>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="py-14 text-center text-ink-muted">
+        <i data-lucide="search-x" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+        <p class="text-sm">ไม่พบรายการที่ตรงเงื่อนไข</p>
+      </div>
+    {% endif %}
+  </div>
+</div>

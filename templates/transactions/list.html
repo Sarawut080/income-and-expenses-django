@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}รายการ{% endblock %}
+
+{% block content %}
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+    <div>
+      <h1 class="text-xl font-semibold text-ink">รายการ</h1>
+      <p class="text-xs text-ink-muted mt-0.5">{{ workspace.label|default:"ส่วนตัว" }}</p>
+    </div>
+    <button type="button"
+            onclick="window.dispatchEvent(new CustomEvent('open-numpad', { detail: { type: 'EXPENSE' } }))"
+            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-sm font-medium transition-colors self-start sm:self-auto">
+      <i data-lucide="plus" class="w-4 h-4"></i>
+      <span>บันทึกรายการ</span>
+    </button>
+  </div>
+
+  <!-- Filter Bar -->
+  <form method="get"
+        action="{% url 'transactions:list' %}"
+        hx-get="{% url 'transactions:list' %}"
+        hx-target="#tx-table-container"
+        hx-swap="outerHTML"
+        hx-push-url="true"
+        class="surface-card p-4 mb-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+      <!-- Search -->
+      <div class="lg:col-span-2">
+        <label class="block text-[11px] font-medium text-ink-muted mb-1">ค้นหา</label>
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-2.5 top-2.5 pointer-events-none"></i>
+          <input type="text" name="q" value="{{ filters.q }}" placeholder="หมายเหตุ, หมวดหมู่, กระเป๋า"
+                 class="w-full h-9 pl-8 pr-3 rounded-lg border border-line bg-surface text-sm text-ink placeholder:text-ink-muted">
+        </div>
+      </div>
+
+      <!-- Type -->
+      <div>
+        <label class="block text-[11px] font-medium text-ink-muted mb-1">ประเภท</label>
+        <select name="type" class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+          <option value="">ทั้งหมด</option>
+          <option value="EXPENSE" {% if filters.type == "EXPENSE" %}selected{% endif %}>รายจ่าย</option>
+          <option value="INCOME" {% if filters.type == "INCOME" %}selected{% endif %}>รายรับ</option>
+          <option value="TRANSFER" {% if filters.type == "TRANSFER" %}selected{% endif %}>โอนเงิน</option>
+        </select>
+      </div>
+
+      <!-- Category -->
+      <div>
+        <label class="block text-[11px] font-medium text-ink-muted mb-1">หมวดหมู่</label>
+        <select name="category" class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+          <option value="">ทั้งหมด</option>
+          {% for cat in active_categories %}
+            <option value="{{ cat.id }}" {% if filters.category == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Wallet -->
+      <div>
+        <label class="block text-[11px] font-medium text-ink-muted mb-1">กระเป๋าเงิน</label>
+        <select name="wallet" class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+          <option value="">ทั้งหมด</option>
+          {% for w in active_wallets %}
+            <option value="{{ w.id }}" {% if filters.wallet == w.id|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Member (Household only) -->
+      {% if workspace.scope == "HOUSEHOLD" %}
+        <div>
+          <label class="block text-[11px] font-medium text-ink-muted mb-1">สมาชิก</label>
+          <select name="member" class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+            <option value="">ทั้งหมด</option>
+            {% for m in members %}
+              <option value="{{ m.user.id }}" {% if filters.member == m.user.id|stringformat:"s" %}selected{% endif %}>{{ m.user.get_full_name|default:m.user.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% else %}
+        <div class="flex items-end gap-2">
+          <button type="submit"
+                  class="flex-1 h-9 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium transition-colors">
+            กรอง
+          </button>
+          <a href="{% url 'transactions:list' %}"
+             class="h-9 px-3 rounded-lg border border-line bg-surface hover:bg-slate-50 text-ink-secondary text-xs font-medium inline-flex items-center justify-center">
+            ล้าง
+          </a>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 pt-3 border-t border-line items-end">
+      <div>
+        <label class="block text-[11px] font-medium text-ink-muted mb-1">ตั้งแต่วันที่</label>
+        <input type="date" name="date_from" value="{{ filters.date_from }}"
+               class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink tabular-nums">
+      </div>
+      <div>
+        <label class="block text-[11px] font-medium text-ink-muted mb-1">ถึงวันที่</label>
+        <input type="date" name="date_to" value="{{ filters.date_to }}"
+               class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink tabular-nums">
+      </div>
+      {% if workspace.scope == "HOUSEHOLD" %}
+        <div class="col-span-2 flex items-center gap-2">
+          <button type="submit"
+                  class="px-4 h-9 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium transition-colors">
+            กรองข้อมูล
+          </button>
+          <a href="{% url 'transactions:list' %}"
+             class="h-9 px-3 rounded-lg border border-line bg-surface hover:bg-slate-50 text-ink-secondary text-xs font-medium inline-flex items-center justify-center">
+            ล้างตัวกรอง
+          </a>
+        </div>
+      {% endif %}
+    </div>
+  </form>
+
+  {% include "transactions/_tx_table.html" %}
+{% endblock %}

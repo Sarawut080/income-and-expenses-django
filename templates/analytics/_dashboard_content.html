@@ -1,0 +1,308 @@
+<div id="dashboard-content"
+     hx-get="{% url 'analytics:dashboard' %}?month={{ selected_month_key }}"
+     hx-trigger="txUpdated from:body"
+     hx-target="#dashboard-content"
+     hx-swap="outerHTML">
+
+  <!-- Header: Title, Month Picker, No-Spend Quick Toggle -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+    <div>
+      <h1 class="text-xl font-semibold text-ink">ภาพรวม</h1>
+      <p class="text-xs text-ink-muted mt-0.5">{{ workspace.label|default:"ส่วนตัว" }} &middot; {{ selected_month_label }}</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- No-Spend Today Toggle -->
+      <button type="button"
+              hx-post="{% url 'transactions:no_spend_toggle' %}"
+              hx-vals='{"date": "{{ today_iso }}"}'
+              hx-swap="none"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium transition-colors {% if is_today_no_spend %}bg-income-tint border-income/30 text-income{% else %}bg-surface border-line text-ink-secondary hover:bg-slate-50{% endif %}">
+        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+        <span>{% if is_today_no_spend %}วันนี้ไม่ใช้เงิน (แล้ว){% else %}วันนี้ไม่ใช้เงิน{% endif %}</span>
+      </button>
+
+      <!-- Month Switcher -->
+      <div class="inline-flex items-center rounded-lg border border-line bg-surface overflow-hidden">
+        <button type="button"
+                hx-get="{% url 'analytics:dashboard' %}?month={{ prev_month_key }}"
+                hx-target="#dashboard-content"
+                hx-swap="outerHTML"
+                title="เดือนก่อนหน้า"
+                class="p-2 text-ink-secondary hover:bg-slate-50 transition-colors">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <span class="px-3 text-sm font-medium text-ink tabular-nums border-x border-line">
+          {{ selected_month_label }}
+        </span>
+        <button type="button"
+                hx-get="{% url 'analytics:dashboard' %}?month={{ next_month_key }}"
+                hx-target="#dashboard-content"
+                hx-swap="outerHTML"
+                title="เดือนถัดไป"
+                class="p-2 text-ink-secondary hover:bg-slate-50 transition-colors">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 KPI Cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4 mb-5">
+    <div class="surface-card p-4">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-medium text-ink-muted">ยอดคงเหลือรวม</span>
+        <span class="w-7 h-7 rounded-lg bg-brand-tint text-brand flex items-center justify-center">
+          <i data-lucide="wallet" class="w-4 h-4"></i>
+        </span>
+      </div>
+      <div class="text-lg sm:text-xl font-semibold text-ink tabular-nums">
+        {{ total_balance|floatformat:"2g" }}
+      </div>
+      <div class="text-[11px] text-ink-muted mt-1">{{ wallet_balances|length }} กระเป๋าใช้งาน</div>
+    </div>
+
+    <div class="surface-card p-4">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-medium text-ink-muted">รายรับเดือนนี้</span>
+        <span class="w-7 h-7 rounded-lg bg-income-tint text-income flex items-center justify-center">
+          <i data-lucide="trending-up" class="w-4 h-4"></i>
+        </span>
+      </div>
+      <div class="text-lg sm:text-xl font-semibold text-income tabular-nums">
+        +{{ month_income|floatformat:"2g" }}
+      </div>
+      <div class="text-[11px] text-ink-muted mt-1">บาท</div>
+    </div>
+
+    <div class="surface-card p-4">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-medium text-ink-muted">รายจ่ายเดือนนี้</span>
+        <span class="w-7 h-7 rounded-lg bg-expense-tint text-expense flex items-center justify-center">
+          <i data-lucide="trending-down" class="w-4 h-4"></i>
+        </span>
+      </div>
+      <div class="text-lg sm:text-xl font-semibold text-expense tabular-nums">
+        -{{ month_expense|floatformat:"2g" }}
+      </div>
+      <div class="text-[11px] text-ink-muted mt-1">บาท</div>
+    </div>
+
+    <div class="surface-card p-4">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-medium text-ink-muted">คงเหลือสุทธิ</span>
+        <span class="w-7 h-7 rounded-lg bg-slate-100 text-ink-secondary flex items-center justify-center">
+          <i data-lucide="scale" class="w-4 h-4"></i>
+        </span>
+      </div>
+      <div class="text-lg sm:text-xl font-semibold tabular-nums {% if month_net >= 0 %}text-income{% else %}text-expense{% endif %}">
+        {% if month_net > 0 %}+{% endif %}{{ month_net|floatformat:"2g" }}
+      </div>
+      <div class="text-[11px] text-ink-muted mt-1">บาท</div>
+    </div>
+  </div>
+
+  <!-- Charts Row -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-5">
+    <!-- Donut Chart -->
+    <div class="surface-card p-5 lg:col-span-5 flex flex-col">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold text-ink">สัดส่วนรายจ่าย</h2>
+        <span class="text-xs text-ink-muted tabular-nums">{{ month_expense|floatformat:"2g" }} ฿</span>
+      </div>
+      {% if donut_values %}
+        <div class="relative h-64 w-full">
+          <canvas id="expense-donut-chart"></canvas>
+        </div>
+      {% else %}
+        <div class="flex-1 min-h-[220px] flex flex-col items-center justify-center text-ink-muted">
+          <i data-lucide="pie-chart" class="w-8 h-8 mb-2 opacity-50"></i>
+          <p class="text-xs">ยังไม่มีรายจ่ายในเดือนนี้</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- 6-Month Bar Chart -->
+    <div class="surface-card p-5 lg:col-span-7 flex flex-col">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold text-ink">รายรับ-รายจ่าย 6 เดือน</h2>
+        <span class="text-xs text-ink-muted">หน่วย: บาท</span>
+      </div>
+      <div class="relative h-64 w-full">
+        <canvas id="trend-bar-chart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Budget Progress + Member Summary / Recent Transactions -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <!-- Left Column: Budgets + Household Contribution -->
+    <div class="lg:col-span-5 space-y-4">
+      <!-- Monthly Budgets -->
+      <div class="surface-card p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-semibold text-ink">งบประมาณเดือนนี้</h2>
+          <a href="{% url 'transactions:wallets_budgets' %}" class="text-xs text-brand hover:underline">ตั้งค่างบ</a>
+        </div>
+
+        {% if budgets %}
+          <div class="space-y-4">
+            {% for b in budgets %}
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-6 h-6 rounded-md flex items-center justify-center shrink-0"
+                          style="background-color: {{ b.category.color_hex }}1A; color: {{ b.category.color_hex }};">
+                      <i data-lucide="{{ b.category.icon }}" class="w-3.5 h-3.5"></i>
+                    </span>
+                    <span class="text-sm font-medium text-ink truncate">{{ b.category.name }}</span>
+                    {% if b.status == "EXCEEDED" %}
+                      <span class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-expense-tint text-expense">เกินงบ</span>
+                    {% elif b.status == "WARNING" %}
+                      <span class="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-warn-tint text-warn">ใกล้เต็ม</span>
+                    {% endif %}
+                  </div>
+                  <div class="text-xs text-ink-secondary tabular-nums shrink-0">
+                    <span class="font-semibold text-ink">{{ b.spent|floatformat:"0g" }}</span>
+                    / {{ b.limit|floatformat:"0g" }}
+                  </div>
+                </div>
+                <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full transition-all {% if b.status == 'EXCEEDED' %}bg-expense{% elif b.status == 'WARNING' %}bg-warn{% else %}bg-brand{% endif %}"
+                       style="width: {% if b.percent > 100 %}100{% else %}{{ b.percent }}{% endif %}%;"></div>
+                </div>
+                <div class="flex justify-between text-[11px] text-ink-muted mt-1 tabular-nums">
+                  <span>ใช้ไป {{ b.percent }}%</span>
+                  <span>{% if b.remaining >= 0 %}เหลือ {{ b.remaining|floatformat:"0g" }} ฿{% else %}เกิน {{ b.remaining|stringformat:".0f"|slice:"1:" }} ฿{% endif %}</span>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="py-8 text-center text-ink-muted">
+            <p class="text-xs mb-2">ยังไม่ได้ตั้งงบประมาณ</p>
+            <a href="{% url 'transactions:wallets_budgets' %}"
+               class="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>เพิ่มงบรายหมวด</span>
+            </a>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Household Member Contribution Table -->
+      {% if workspace.scope == "HOUSEHOLD" and member_summary %}
+        <div class="surface-card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-ink">สัดส่วนรายจ่ายสมาชิก</h2>
+            <a href="{% url 'households:manage' %}" class="text-xs text-brand hover:underline">จัดการ</a>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-left text-[11px] text-ink-muted border-b border-line">
+                  <th class="pb-2 font-medium">สมาชิก</th>
+                  <th class="pb-2 font-medium text-right">รายการ</th>
+                  <th class="pb-2 font-medium text-right">ยอดจ่าย</th>
+                  <th class="pb-2 font-medium text-right">สัดส่วน</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-line">
+                {% for m in member_summary %}
+                  <tr>
+                    <td class="py-2.5 pr-2">
+                      <div class="font-medium text-ink truncate">{{ m.user.get_full_name|default:m.user.username }}</div>
+                      <div class="text-[11px] text-ink-muted">{{ m.role_display }}</div>
+                    </td>
+                    <td class="py-2.5 text-right text-ink-secondary tabular-nums">{{ m.tx_count }}</td>
+                    <td class="py-2.5 text-right font-medium text-expense tabular-nums">{{ m.total_spent|floatformat:"2g" }}</td>
+                    <td class="py-2.5 text-right text-ink-secondary tabular-nums">{{ m.share_percent }}%</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Right Column: Recent Transactions -->
+    <div class="surface-card p-5 lg:col-span-7">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold text-ink">รายการล่าสุด</h2>
+        <a href="{% url 'transactions:list' %}" class="text-xs text-brand hover:underline flex items-center gap-1">
+          <span>ดูทั้งหมด</span>
+          <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+        </a>
+      </div>
+
+      {% if recent_transactions %}
+        <div class="divide-y divide-line">
+          {% for tx in recent_transactions %}
+            <div class="py-3 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                {% if tx.type == "TRANSFER" %}
+                  <span class="w-9 h-9 rounded-lg bg-transfer-tint text-transfer flex items-center justify-center shrink-0">
+                    <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+                  </span>
+                {% else %}
+                  <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                        style="background-color: {{ tx.category.color_hex|default:'#64748B' }}1A; color: {{ tx.category.color_hex|default:'#64748B' }};">
+                    <i data-lucide="{{ tx.category.icon|default:'circle-dot' }}" class="w-4 h-4"></i>
+                  </span>
+                {% endif %}
+                <div class="min-w-0">
+                  <div class="text-sm font-medium text-ink truncate">
+                    {% if tx.type == "TRANSFER" %}
+                      โอน: {{ tx.wallet.name }} &rarr; {{ tx.destination_wallet.name }}
+                    {% else %}
+                      {{ tx.note|default:tx.category.name }}
+                    {% endif %}
+                  </div>
+                  <div class="text-[11px] text-ink-muted flex items-center gap-1.5 truncate">
+                    <span class="tabular-nums">{{ tx.transaction_date|date:"d/m/Y" }}</span>
+                    <span>&middot;</span>
+                    <span>{{ tx.wallet.name }}</span>
+                    {% if tx.category and tx.note %}
+                      <span>&middot;</span>
+                      <span>{{ tx.category.name }}</span>
+                    {% endif %}
+                    {% if workspace.scope == "HOUSEHOLD" %}
+                      <span>&middot;</span>
+                      <span>{{ tx.created_by.username }}</span>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+
+              <div class="text-right shrink-0">
+                <div class="text-sm font-semibold tabular-nums {% if tx.type == 'INCOME' %}text-income{% elif tx.type == 'EXPENSE' %}text-expense{% else %}text-transfer{% endif %}">
+                  {% if tx.type == "INCOME" %}+{% elif tx.type == "EXPENSE" %}-{% endif %}{{ tx.amount|floatformat:"2g" }}
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="py-12 text-center text-ink-muted">
+          <i data-lucide="receipt" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+          <p class="text-xs mb-3">ยังไม่มีรายการ</p>
+          <button type="button"
+                  onclick="window.dispatchEvent(new CustomEvent('open-numpad', { detail: { type: 'EXPENSE' } }))"
+                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-white text-xs font-medium hover:bg-brand-hover">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>บันทึกรายการแรก</span>
+          </button>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Safe Chart Data via Django json_script -->
+  {{ donut_labels|json_script:"chart-donut-labels" }}
+  {{ donut_values|json_script:"chart-donut-values" }}
+  {{ donut_colors|json_script:"chart-donut-colors" }}
+  {{ trend_labels|json_script:"chart-trend-labels" }}
+  {{ trend_income|json_script:"chart-trend-income" }}
+  {{ trend_expense|json_script:"chart-trend-expense" }}
+</div>

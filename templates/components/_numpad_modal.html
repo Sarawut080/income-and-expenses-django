@@ -1,0 +1,179 @@
+<!-- Fast Numpad-First Modal / Drawer -->
+<div x-data="numpadModal({
+       defaultDate: '{{ today_iso }}',
+       defaultWalletId: '{% if active_wallets %}{{ active_wallets.0.id }}{% endif %}',
+       defaultDestWalletId: '{% if active_wallets|length > 1 %}{{ active_wallets.1.id }}{% endif %}',
+       defaultExpenseCategoryId: '{% if active_expense_categories %}{{ active_expense_categories.0.id }}{% endif %}',
+       defaultIncomeCategoryId: '{% if active_income_categories %}{{ active_income_categories.0.id }}{% endif %}'
+     })"
+     @keydown.escape.window="if (isOpen) close()"
+     x-show="isOpen"
+     x-cloak
+     class="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+
+  <!-- Backdrop -->
+  <div x-show="isOpen"
+       x-transition:enter="transition ease-out duration-150"
+       x-transition:enter-start="opacity-0"
+       x-transition:enter-end="opacity-100"
+       x-transition:leave="transition ease-in duration-100"
+       x-transition:leave-start="opacity-100"
+       x-transition:leave-end="opacity-0"
+       @click="close()"
+       class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"></div>
+
+  <!-- Sheet / Dialog -->
+  <div x-show="isOpen"
+       x-transition:enter="transition ease-out duration-200"
+       x-transition:enter-start="opacity-0 translate-y-6 sm:translate-y-2 sm:scale-95"
+       x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+       x-transition:leave="transition ease-in duration-150"
+       x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+       x-transition:leave-end="opacity-0 translate-y-6 sm:translate-y-2 sm:scale-95"
+       class="relative z-10 w-full sm:max-w-md bg-surface border border-line rounded-t-2xl sm:rounded-2xl max-h-[95vh] flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <div class="px-4 py-3 border-b border-line flex items-center justify-between shrink-0">
+      <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+        <button type="button" @click="setType('EXPENSE')"
+                class="px-3 py-1.5 rounded-md transition-colors"
+                :class="txType === 'EXPENSE' ? 'bg-surface text-expense border border-line/60 font-semibold' : 'text-ink-secondary hover:text-ink'">
+          รายจ่าย
+        </button>
+        <button type="button" @click="setType('INCOME')"
+                class="px-3 py-1.5 rounded-md transition-colors"
+                :class="txType === 'INCOME' ? 'bg-surface text-income border border-line/60 font-semibold' : 'text-ink-secondary hover:text-ink'">
+          รายรับ
+        </button>
+        <button type="button" @click="setType('TRANSFER')"
+                class="px-3 py-1.5 rounded-md transition-colors"
+                :class="txType === 'TRANSFER' ? 'bg-surface text-transfer border border-line/60 font-semibold' : 'text-ink-secondary hover:text-ink'">
+          โอนเงิน
+        </button>
+      </div>
+      <button type="button" @click="close()" class="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-slate-100">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <form hx-post="{% url 'transactions:create' %}"
+          hx-swap="none"
+          @submit="beforeSubmit($event)"
+          class="flex flex-col overflow-y-auto">
+      {% csrf_token %}
+      <input type="hidden" name="type" :value="txType">
+      <input type="hidden" name="amount" :value="computedAmount">
+
+      <!-- Amount Display -->
+      <div class="px-4 pt-3 pb-2 bg-canvas border-b border-line text-right">
+        <div class="text-xs text-ink-muted h-4 tabular-nums truncate"
+             x-text="hasOperator ? displayExpression() : ''"></div>
+        <div class="text-3xl font-semibold tabular-nums tracking-tight leading-tight"
+             :class="{
+               'text-expense': txType === 'EXPENSE',
+               'text-income': txType === 'INCOME',
+               'text-transfer': txType === 'TRANSFER'
+             }">
+          <span x-text="hasOperator ? '= ' + formatComputed() : displayExpression()"></span>
+          <span class="text-base font-normal text-ink-muted ml-1">฿</span>
+        </div>
+        <div x-show="errorMsg" x-text="errorMsg" class="text-xs text-expense mt-1 text-left"></div>
+      </div>
+
+      <!-- Meta Fields -->
+      <div class="px-4 py-3 grid grid-cols-2 gap-2.5 border-b border-line">
+        <!-- Wallet -->
+        <div>
+          <label class="block text-[11px] font-medium text-ink-muted mb-1"
+                 x-text="txType === 'TRANSFER' ? 'จากกระเป๋า' : 'กระเป๋าเงิน'"></label>
+          <select name="wallet" x-model="walletId"
+                  class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+            {% for w in active_wallets %}
+              <option value="{{ w.id }}">{{ w.name }}</option>
+            {% empty %}
+              <option value="">ไม่มีกระเป๋า</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Category or Destination Wallet -->
+        <div x-show="txType !== 'TRANSFER'">
+          <label class="block text-[11px] font-medium text-ink-muted mb-1">หมวดหมู่</label>
+          <select name="category" x-model="categoryId" :disabled="txType === 'TRANSFER'"
+                  class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+            <template x-if="txType === 'EXPENSE'">
+              <optgroup label="รายจ่าย">
+                {% for cat in active_expense_categories %}
+                  <option value="{{ cat.id }}">{{ cat.name }}</option>
+                {% endfor %}
+              </optgroup>
+            </template>
+            <template x-if="txType === 'INCOME'">
+              <optgroup label="รายรับ">
+                {% for cat in active_income_categories %}
+                  <option value="{{ cat.id }}">{{ cat.name }}</option>
+                {% endfor %}
+              </optgroup>
+            </template>
+          </select>
+        </div>
+
+        <div x-show="txType === 'TRANSFER'">
+          <label class="block text-[11px] font-medium text-ink-muted mb-1">ไปยังกระเป๋า</label>
+          <select name="destination_wallet" x-model="destWalletId" :disabled="txType !== 'TRANSFER'"
+                  class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+            {% for w in active_wallets %}
+              <option value="{{ w.id }}">{{ w.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Date -->
+        <div>
+          <label class="block text-[11px] font-medium text-ink-muted mb-1">วันที่</label>
+          <input type="date" name="transaction_date" x-model="txDate"
+                 class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink tabular-nums">
+        </div>
+
+        <!-- Note -->
+        <div>
+          <label class="block text-[11px] font-medium text-ink-muted mb-1">หมายเหตุ</label>
+          <input type="text" name="note" x-model="note" placeholder="ระบุเพิ่มเติม"
+                 class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink placeholder:text-ink-muted">
+        </div>
+      </div>
+
+      <!-- Numpad Grid -->
+      <div class="p-3 bg-canvas grid grid-cols-4 gap-2 pb-safe">
+        <button type="button" @click="clear()" class="numpad-key h-12 rounded-lg border border-line bg-surface text-sm font-semibold text-ink-secondary hover:bg-slate-50">C</button>
+        <button type="button" @click="press('/')" class="numpad-key h-12 rounded-lg border border-line bg-slate-100 text-base font-medium text-ink hover:bg-slate-200">&divide;</button>
+        <button type="button" @click="press('*')" class="numpad-key h-12 rounded-lg border border-line bg-slate-100 text-base font-medium text-ink hover:bg-slate-200">&times;</button>
+        <button type="button" @click="backspace()" aria-label="ลบ" class="numpad-key h-12 rounded-lg border border-line bg-surface text-ink-secondary hover:bg-slate-50 flex items-center justify-center">
+          <i data-lucide="delete" class="w-4 h-4"></i>
+        </button>
+
+        <button type="button" @click="press('7')" class="numpad-key h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">7</button>
+        <button type="button" @click="press('8')" class="numpad-key h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">8</button>
+        <button type="button" @click="press('9')" class="numpad-key h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">9</button>
+        <button type="button" @click="press('-')" class="numpad-key h-12 rounded-lg border border-line bg-slate-100 text-lg font-medium text-ink hover:bg-slate-200">&minus;</button>
+
+        <button type="button" @click="press('4')" class="numpad-key h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">4</button>
+        <button type="button" @click="press('5')" class="numpad-key h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">5</button>
+        <button type="button" @click="press('6')" class="numpad-key h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">6</button>
+        <button type="button" @click="press('+')" class="numpad-key h-12 rounded-lg border border-line bg-slate-100 text-lg font-medium text-ink hover:bg-slate-200">+</button>
+
+        <button type="button" @click="press('1')" class="numpad-key h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">1</button>
+        <button type="button" @click="press('2')" class="numpad-key h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">2</button>
+        <button type="button" @click="press('3')" class="numpad-key h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">3</button>
+        <button type="button" @click="evaluate()" class="numpad-key h-12 rounded-lg border border-line bg-slate-100 text-lg font-semibold text-brand hover:bg-slate-200">=</button>
+
+        <button type="button" @click="press('0')" class="numpad-key col-span-2 h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">0</button>
+        <button type="button" @click="press('.')" class="numpad-key h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">.</button>
+        <button type="submit" :disabled="submitting"
+                class="numpad-key h-12 rounded-lg bg-brand hover:bg-brand-hover disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-1">
+          <span>บันทึก</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

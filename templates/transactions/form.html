@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}แก้ไขรายการ{% endblock %}
+
+{% block content %}
+  <div class="max-w-lg mx-auto">
+    <div class="flex items-center gap-3 mb-5">
+      <a href="{% url 'transactions:list' %}"
+         class="p-2 rounded-lg border border-line bg-surface hover:bg-slate-50 text-ink-secondary">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+      </a>
+      <div>
+        <h1 class="text-xl font-semibold text-ink">แก้ไขรายการ</h1>
+        <p class="text-xs text-ink-muted mt-0.5 tabular-nums">#{{ tx.id }} &middot; {{ tx.transaction_date|date:"d/m/Y" }}</p>
+      </div>
+    </div>
+
+    <form method="post"
+          x-data="{ txType: '{{ form.type.value|default:tx.type }}' }"
+          class="surface-card p-5 space-y-4">
+      {% csrf_token %}
+
+      <!-- Type Tabs -->
+      <div>
+        <label class="block text-xs font-medium text-ink-secondary mb-1.5">ประเภท</label>
+        <input type="hidden" name="type" :value="txType">
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" @click="txType = 'EXPENSE'"
+                  class="py-2 rounded-lg border text-sm font-medium transition-colors"
+                  :class="txType === 'EXPENSE' ? 'bg-expense-tint border-expense/40 text-expense font-semibold' : 'bg-surface border-line text-ink-secondary'">
+            รายจ่าย
+          </button>
+          <button type="button" @click="txType = 'INCOME'"
+                  class="py-2 rounded-lg border text-sm font-medium transition-colors"
+                  :class="txType === 'INCOME' ? 'bg-income-tint border-income/40 text-income font-semibold' : 'bg-surface border-line text-ink-secondary'">
+            รายรับ
+          </button>
+          <button type="button" @click="txType = 'TRANSFER'"
+                  class="py-2 rounded-lg border text-sm font-medium transition-colors"
+                  :class="txType === 'TRANSFER' ? 'bg-transfer-tint border-transfer/40 text-transfer font-semibold' : 'bg-surface border-line text-ink-secondary'">
+            โอนเงิน
+          </button>
+        </div>
+      </div>
+
+      <!-- Amount -->
+      <div>
+        <label class="block text-xs font-medium text-ink-secondary mb-1">จำนวนเงิน (บาท)</label>
+        <input type="number" step="0.01" min="0.01" name="amount" required
+               value="{{ form.amount.value|default:tx.amount }}"
+               class="w-full h-11 px-3 rounded-lg border border-line bg-surface text-lg font-semibold tabular-nums text-ink">
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- Source Wallet -->
+        <div>
+          <label class="block text-xs font-medium text-ink-secondary mb-1"
+                 x-text="txType === 'TRANSFER' ? 'จากกระเป๋า' : 'กระเป๋าเงิน'"></label>
+          <select name="wallet" required class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+            {% for w in active_wallets %}
+              <option value="{{ w.id }}" {% if form.wallet.value|stringformat:"s" == w.id|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Category -->
+        <div x-show="txType !== 'TRANSFER'">
+          <label class="block text-xs font-medium text-ink-secondary mb-1">หมวดหมู่</label>
+          <select name="category" :disabled="txType === 'TRANSFER'"
+                  class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+            <optgroup label="รายจ่าย">
+              {% for cat in active_expense_categories %}
+                <option value="{{ cat.id }}" {% if form.category.value|stringformat:"s" == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+              {% endfor %}
+            </optgroup>
+            <optgroup label="รายรับ">
+              {% for cat in active_income_categories %}
+                <option value="{{ cat.id }}" {% if form.category.value|stringformat:"s" == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+              {% endfor %}
+            </optgroup>
+          </select>
+        </div>
+
+        <!-- Destination Wallet -->
+        <div x-show="txType === 'TRANSFER'">
+          <label class="block text-xs font-medium text-ink-secondary mb-1">ไปยังกระเป๋า</label>
+          <select name="destination_wallet" :disabled="txType !== 'TRANSFER'"
+                  class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+            {% for w in active_wallets %}
+              <option value="{{ w.id }}" {% if form.destination_wallet.value|stringformat:"s" == w.id|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <!-- Date -->
+      <div>
+        <label class="block text-xs font-medium text-ink-secondary mb-1">วันที่</label>
+        <input type="date" name="transaction_date" required
+               value="{% if form.transaction_date.value %}{{ form.transaction_date.value|date:'Y-m-d' }}{% else %}{{ tx.transaction_date|date:'Y-m-d' }}{% endif %}"
+               class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink tabular-nums">
+      </div>
+
+      <!-- Note -->
+      <div>
+        <label class="block text-xs font-medium text-ink-secondary mb-1">หมายเหตุ</label>
+        <input type="text" name="note" value="{{ form.note.value|default:'' }}" placeholder="ระบุเพิ่มเติม"
+               class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink placeholder:text-ink-muted">
+      </div>
+
+      <div class="pt-2 flex items-center justify-between gap-3">
+        <a href="{% url 'transactions:list' %}"
+           class="px-4 py-2 rounded-lg border border-line bg-surface hover:bg-slate-50 text-sm text-ink-secondary font-medium">
+          ยกเลิก
+        </a>
+        <button type="submit"
+                class="px-5 py-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-sm font-medium transition-colors">
+          บันทึกการแก้ไข
+        </button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

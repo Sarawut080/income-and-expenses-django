@@ -1,0 +1,83 @@
+{% extends "base_auth.html" %}
+
+{% block title %}สมัครสมาชิก{% endblock %}
+{% block subtitle %}สร้างบัญชีใหม่เพื่อเริ่มบันทึกรายจ่าย{% endblock %}
+
+{% block content %}
+  <form method="post" class="space-y-3.5">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="px-3 py-2 rounded-lg bg-expense-tint border border-expense/30 text-xs text-expense">
+        {% for error in form.non_field_errors %}
+          <p>{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div>
+      <label for="id_username" class="block text-xs font-medium text-ink-secondary mb-1">ชื่อผู้ใช้</label>
+      <input type="text" name="username" id="id_username" required
+             value="{{ form.username.value|default:'' }}"
+             class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+      {% if form.username.errors %}
+        <p class="text-[11px] text-expense mt-1">{{ form.username.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label for="id_email" class="block text-xs font-medium text-ink-secondary mb-1">อีเมล</label>
+      <input type="email" name="email" id="id_email" required
+             value="{{ form.email.value|default:'' }}"
+             class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+      {% if form.email.errors %}
+        <p class="text-[11px] text-expense mt-1">{{ form.email.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-cols-2 gap-2.5">
+      <div>
+        <label for="id_first_name" class="block text-xs font-medium text-ink-secondary mb-1">ชื่อ</label>
+        <input type="text" name="first_name" id="id_first_name"
+               value="{{ form.first_name.value|default:'' }}"
+               class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+      </div>
+      <div>
+        <label for="id_last_name" class="block text-xs font-medium text-ink-secondary mb-1">นามสกุล</label>
+        <input type="text" name="last_name" id="id_last_name"
+               value="{{ form.last_name.value|default:'' }}"
+               class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+      </div>
+    </div>
+
+    <div>
+      <label for="id_password1" class="block text-xs font-medium text-ink-secondary mb-1">รหัสผ่าน</label>
+      <input type="password" name="password1" id="id_password1" required minlength="4"
+             placeholder="อย่างน้อย 4 ตัว"
+             class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+      {% if form.password1.errors %}
+        <p class="text-[11px] text-expense mt-1">{{ form.password1.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label for="id_password2" class="block text-xs font-medium text-ink-secondary mb-1">ยืนยันรหัสผ่าน</label>
+      <input type="password" name="password2" id="id_password2" required minlength="4"
+             placeholder="อย่างน้อย 4 ตัว"
+             class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+      {% if form.password2.errors %}
+        <p class="text-[11px] text-expense mt-1">{{ form.password2.errors.0 }}</p>
+      {% endif %}
+    </div>
+
+    <button type="submit"
+            class="w-full h-10 rounded-lg bg-brand hover:bg-brand-hover text-white text-sm font-medium transition-colors mt-1">
+      สมัครสมาชิก
+    </button>
+  </form>
+
+  <div class="mt-5 pt-4 border-t border-line text-center text-xs text-ink-secondary">
+    มีบัญชีอยู่แล้ว?
+    <a href="{% url 'accounts:login' %}" class="text-brand font-medium hover:underline">เข้าสู่ระบบ</a>
+  </div>
+{% endblock %}

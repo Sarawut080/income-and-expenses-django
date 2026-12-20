@@ -1,0 +1,122 @@
+<div id="calendar-grid-container"
+     hx-get="{% url 'analytics:calendar' %}?year={{ year }}&month={{ month }}"
+     hx-trigger="txUpdated from:body"
+     hx-target="#calendar-grid-container"
+     hx-swap="outerHTML">
+
+  <!-- Header & Month Switcher -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+    <div>
+      <h1 class="text-xl font-semibold text-ink">ปฏิทิน</h1>
+      <p class="text-xs text-ink-muted mt-0.5">{{ workspace.label|default:"ส่วนตัว" }} &middot; {{ month_label }}</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-income-tint text-income text-xs font-medium tabular-nums">
+        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+        <span>ไม่ใช้เงิน {{ no_spend_count }} วัน</span>
+      </span>
+
+      <div class="inline-flex items-center rounded-lg border border-line bg-surface overflow-hidden">
+        <button type="button"
+                hx-get="{% url 'analytics:calendar' %}?year={{ prev_year }}&month={{ prev_month }}"
+                hx-target="#calendar-grid-container"
+                hx-swap="outerHTML"
+                title="เดือนก่อนหน้า"
+                class="p-2 text-ink-secondary hover:bg-slate-50 transition-colors">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        </button>
+        <span class="px-3 text-sm font-medium text-ink tabular-nums border-x border-line">
+          {{ month_label }}
+        </span>
+        <button type="button"
+                hx-get="{% url 'analytics:calendar' %}?year={{ next_year }}&month={{ next_month }}"
+                hx-target="#calendar-grid-container"
+                hx-swap="outerHTML"
+                title="เดือนถัดไป"
+                class="p-2 text-ink-secondary hover:bg-slate-50 transition-colors">
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monthly Summary Bar -->
+  <div class="grid grid-cols-3 gap-3 mb-4">
+    <div class="surface-card px-3.5 py-3">
+      <div class="text-[11px] text-ink-muted">รายรับ</div>
+      <div class="text-sm sm:text-base font-semibold text-income tabular-nums">+{{ month_income|floatformat:"0g" }}</div>
+    </div>
+    <div class="surface-card px-3.5 py-3">
+      <div class="text-[11px] text-ink-muted">รายจ่าย</div>
+      <div class="text-sm sm:text-base font-semibold text-expense tabular-nums">-{{ month_expense|floatformat:"0g" }}</div>
+    </div>
+    <div class="surface-card px-3.5 py-3">
+      <div class="text-[11px] text-ink-muted">สุทธิ</div>
+      <div class="text-sm sm:text-base font-semibold tabular-nums {% if month_net >= 0 %}text-income{% else %}text-expense{% endif %}">
+        {% if month_net > 0 %}+{% endif %}{{ month_net|floatformat:"0g" }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Calendar Grid Card -->
+  <div class="surface-card overflow-hidden">
+    <!-- Weekday Header (Sun-Sat) -->
+    <div class="grid grid-cols-7 border-b border-line bg-canvas text-center text-xs font-medium text-ink-muted">
+      <div class="py-2.5 text-expense/80">อา.</div>
+      <div class="py-2.5">จ.</div>
+      <div class="py-2.5">อ.</div>
+      <div class="py-2.5">พ.</div>
+      <div class="py-2.5">พฤ.</div>
+      <div class="py-2.5">ศ.</div>
+      <div class="py-2.5 text-transfer/80">ส.</div>
+    </div>
+
+    <!-- Weeks -->
+    <div class="divide-y divide-line">
+      {% for week in weeks %}
+        <div class="grid grid-cols-7 divide-x divide-line">
+          {% for cell in week %}
+            <button type="button"
+                    {% if cell.in_month %}
+                      hx-get="{% url 'analytics:calendar_day' cell.date_iso %}"
+                      hx-target="#day-detail-drawer-content"
+                      hx-swap="innerHTML"
+                      @click="drawerOpen = true"
+                    {% else %}
+                      disabled
+                    {% endif %}
+                    class="min-h-[76px] sm:min-h-[96px] p-1.5 sm:p-2 flex flex-col justify-between text-left transition-colors {% if cell.in_month %}bg-surface hover:bg-brand-tint/40 cursor-pointer{% else %}bg-canvas/60 text-ink-muted/40 cursor-default{% endif %}">
+
+              <div class="flex items-center justify-between w-full">
+                <span class="w-6 h-6 rounded-full inline-flex items-center justify-center text-xs tabular-nums {% if cell.is_today %}bg-brand text-white font-semibold{% elif cell.in_month %}text-ink font-medium{% else %}text-ink-muted/50{% endif %}">
+                  {{ cell.day }}
+                </span>
+                {% if cell.is_no_spend %}
+                  <span title="ไม่ใช้เงิน" class="text-income shrink-0">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                  </span>
+                {% endif %}
+              </div>
+
+              {% if cell.in_month %}
+                <div class="space-y-0.5 w-full overflow-hidden">
+                  {% if cell.income > 0 %}
+                    <div class="text-[10px] sm:text-xs font-medium text-income tabular-nums truncate">
+                      +{{ cell.income|floatformat:"0g" }}
+                    </div>
+                  {% endif %}
+                  {% if cell.expense > 0 %}
+                    <div class="text-[10px] sm:text-xs font-medium text-expense tabular-nums truncate">
+                      -{{ cell.expense|floatformat:"0g" }}
+                    </div>
+                  {% endif %}
+                </div>
+              {% endif %}
+            </button>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>

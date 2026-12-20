@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block title %}ครัวเรือน{% endblock %}
+
+{% block content %}
+  <div class="mb-5">
+    <h1 class="text-xl font-semibold text-ink">ครัวเรือน</h1>
+    <p class="text-xs text-ink-muted mt-0.5">สร้างบ้านใหม่หรือเข้าร่วมด้วยรหัสเชิญเพื่อบันทึกรายจ่ายร่วมกัน</p>
+  </div>
+
+  <!-- Create & Join Cards -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <!-- Create Household -->
+    <form method="post" action="{% url 'households:create' %}" class="surface-card p-5 space-y-3">
+      {% csrf_token %}
+      <div class="flex items-center gap-2 text-sm font-semibold text-ink">
+        <i data-lucide="home" class="w-4 h-4 text-brand"></i>
+        <span>สร้างบ้านใหม่</span>
+      </div>
+      <div>
+        <label class="block text-[11px] text-ink-muted mb-1">ชื่อบ้าน / กลุ่ม</label>
+        <input type="text" name="name" required placeholder="เช่น บ้านสุขใจ"
+               class="w-full h-9 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+      </div>
+      <button type="submit"
+              class="h-9 px-4 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium transition-colors">
+        สร้างครัวเรือน
+      </button>
+    </form>
+
+    <!-- Join Household -->
+    <form method="post" action="{% url 'households:join' %}" class="surface-card p-5 space-y-3">
+      {% csrf_token %}
+      <div class="flex items-center gap-2 text-sm font-semibold text-ink">
+        <i data-lucide="key-round" class="w-4 h-4 text-brand"></i>
+        <span>เข้าร่วมด้วยรหัสเชิญ</span>
+      </div>
+      <div>
+        <label class="block text-[11px] text-ink-muted mb-1">รหัสเชิญ 8 หลัก</label>
+        <input type="text" name="invite_code" required maxlength="16" placeholder="เช่น AB12CD34"
+               class="w-full h-9 px-3 rounded-lg border border-line bg-surface text-sm uppercase tracking-wider font-mono text-ink">
+      </div>
+      <button type="submit"
+              class="h-9 px-4 rounded-lg border border-brand text-brand hover:bg-brand-tint text-xs font-medium transition-colors">
+        เข้าร่วมครัวเรือน
+      </button>
+    </form>
+  </div>
+
+  <!-- Households List -->
+  <div class="space-y-4">
+    {% for item in households_data %}
+      <div class="surface-card overflow-hidden" x-data="{ copied: false }">
+        <!-- Household Header -->
+        <div class="p-5 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-semibold text-ink">{{ item.household.name }}</h2>
+              {% if item.is_active %}
+                <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-brand-tint text-brand">กำลังใช้งาน</span>
+              {% endif %}
+            </div>
+            <p class="text-xs text-ink-muted mt-0.5">บทบาทของคุณ: {{ item.membership.get_role_display }} &middot; สมาชิก {{ item.members|length }} คน</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            {% if not item.is_active %}
+              <form method="post" action="{% url 'households:switch' %}">
+                {% csrf_token %}
+                <input type="hidden" name="workspace" value="household:{{ item.household.id }}">
+                <button type="submit"
+                        class="h-8 px-3 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium transition-colors">
+                  สลับมาใช้นี้
+                </button>
+              </form>
+            {% endif %}
+
+            <!-- Invite Code Copy -->
+            <div class="inline-flex items-center rounded-lg border border-line bg-canvas overflow-hidden">
+              <span class="px-3 py-1.5 text-xs font-mono font-semibold tracking-wider text-ink select-all">
+                {{ item.household.invite_code }}
+              </span>
+              <button type="button"
+                      @click="navigator.clipboard.writeText('{{ item.household.invite_code }}'); copied = true; setTimeout(() => copied = false, 2000)"
+                      class="px-2.5 py-1.5 border-l border-line bg-surface hover:bg-slate-50 text-xs font-medium text-ink-secondary inline-flex items-center gap-1">
+                <i data-lucide="copy" class="w-3.5 h-3.5" x-show="!copied"></i>
+                <i data-lucide="check" class="w-3.5 h-3.5 text-income" x-show="copied" x-cloak></i>
+                <span x-text="copied ? 'คัดลอกแล้ว' : 'คัดลอกรหัสเชิญ'"></span>
+              </button>
+            </div>
+
+            {% if item.is_owner %}
+              <form method="post" action="{% url 'households:regenerate_code' item.household.id %}"
+                    onsubmit="return confirm('ต้องการสร้างรหัสเชิญใหม่หรือไม่? รหัสเดิมจะใช้งานไม่ได้');">
+                {% csrf_token %}
+                <button type="submit" title="สร้างรหัสเชิญใหม่"
+                        class="h-8 px-2.5 rounded-lg border border-line bg-surface hover:bg-slate-50 text-ink-secondary inline-flex items-center gap-1 text-xs">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  <span class="hidden sm:inline">เปลี่ยนรหัส</span>
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Members Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="bg-canvas border-b border-line text-left text-xs font-medium text-ink-muted">
+                <th class="px-5 py-2.5">สมาชิก</th>
+                <th class="px-5 py-2.5">บทบาท</th>
+                <th class="px-5 py-2.5 text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-line">
+              {% for m in item.members %}
+                <tr>
+                  <td class="px-5 py-3">
+                    <div class="font-medium text-ink">
+                      {{ m.user.get_full_name|default:m.user.username }}
+                      {% if m.user.id == request.user.id %}
+                        <span class="text-xs text-ink-muted font-normal">(คุณ)</span>
+                      {% endif %}
+                    </div>
+                    <div class="text-xs text-ink-muted">{{ m.user.email }}</div>
+                  </td>
+                  <td class="px-5 py-3">
+                    {% if item.is_owner and m.user.id != request.user.id %}
+                      <form method="post" action="{% url 'households:change_role' item.household.id m.user.id %}" class="inline-flex items-center gap-2">
+                        {% csrf_token %}
+                        <select name="role" onchange="this.form.submit()"
+                                class="h-8 px-2 rounded-lg border border-line bg-surface text-xs text-ink">
+                          <option value="OWNER" {% if m.role == "OWNER" %}selected{% endif %}>เจ้าของ</option>
+                          <option value="MEMBER" {% if m.role == "MEMBER" %}selected{% endif %}>สมาชิก</option>
+                        </select>
+                      </form>
+                    {% else %}
+                      <span class="inline-flex px-2 py-0.5 rounded text-xs font-medium {% if m.role == 'OWNER' %}bg-brand-tint text-brand{% else %}bg-slate-100 text-ink-secondary{% endif %}">
+                        {{ m.get_role_display }}
+                      </span>
+                    {% endif %}
+                  </td>
+                  <td class="px-5 py-3 text-right">
+                    {% if item.is_owner or m.user.id == request.user.id %}
+                      <form method="post" action="{% url 'households:remove_member' item.household.id m.user.id %}"
+                            onsubmit="return confirm('ยืนยันการดำเนินการ?');">
+                        {% csrf_token %}
+                        <button type="submit"
+                                class="text-xs font-medium text-expense hover:underline">
+                          {% if m.user.id == request.user.id %}ออกจากบ้าน{% else %}นำออก{% endif %}
+                        </button>
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% empty %}
+      <div class="surface-card py-12 text-center text-ink-muted">
+        <i data-lucide="users" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+        <p class="text-sm">ยังไม่ได้เข้าร่วมครัวเรือนใด</p>
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}

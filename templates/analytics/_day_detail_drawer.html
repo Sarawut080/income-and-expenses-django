@@ -1,0 +1,115 @@
+<div class="flex flex-col h-full"
+     hx-get="{% url 'analytics:calendar_day' date_iso %}"
+     hx-trigger="txUpdated from:body"
+     hx-target="#day-detail-drawer-content"
+     hx-swap="innerHTML">
+
+  <!-- Drawer Header -->
+  <div class="px-5 py-4 border-b border-line flex items-center justify-between shrink-0">
+    <div>
+      <h2 class="text-base font-semibold text-ink">{{ date_label }}</h2>
+      <p class="text-xs text-ink-muted mt-0.5 tabular-nums">{{ transactions|length }} รายการ</p>
+    </div>
+    <button type="button" @click="drawerOpen = false"
+            class="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-slate-100">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+  </div>
+
+  <!-- Day Summary -->
+  <div class="px-5 py-3 bg-canvas border-b border-line grid grid-cols-3 gap-2 text-center shrink-0">
+    <div>
+      <div class="text-[11px] text-ink-muted">รายรับ</div>
+      <div class="text-sm font-semibold text-income tabular-nums">+{{ day_income|floatformat:"0g" }}</div>
+    </div>
+    <div>
+      <div class="text-[11px] text-ink-muted">รายจ่าย</div>
+      <div class="text-sm font-semibold text-expense tabular-nums">-{{ day_expense|floatformat:"0g" }}</div>
+    </div>
+    <div>
+      <div class="text-[11px] text-ink-muted">สุทธิ</div>
+      <div class="text-sm font-semibold tabular-nums {% if day_net >= 0 %}text-income{% else %}text-expense{% endif %}">
+        {% if day_net > 0 %}+{% endif %}{{ day_net|floatformat:"0g" }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="px-5 py-3 border-b border-line flex items-center gap-2 shrink-0">
+    <button type="button"
+            onclick="window.dispatchEvent(new CustomEvent('open-numpad', { detail: { date: '{{ date_iso }}', type: 'EXPENSE' } }))"
+            class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium transition-colors">
+      <i data-lucide="plus" class="w-4 h-4"></i>
+      <span>เพิ่มรายการ</span>
+    </button>
+
+    <button type="button"
+            hx-post="{% url 'transactions:no_spend_toggle' %}"
+            hx-vals='{"date": "{{ date_iso }}"}'
+            hx-swap="none"
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium transition-colors {% if is_no_spend %}bg-income-tint border-income/30 text-income{% elif can_mark_no_spend %}bg-surface border-line text-ink-secondary hover:bg-slate-50{% else %}bg-slate-50 border-line text-ink-muted{% endif %}">
+      <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+      <span>{% if is_no_spend %}ยกเลิกไม่ใช้เงิน{% else %}วันนี้ไม่ใช้เงิน{% endif %}</span>
+    </button>
+  </div>
+
+  <!-- Transactions List -->
+  <div class="flex-1 overflow-y-auto px-5 py-3">
+    {% if transactions %}
+      <div class="divide-y divide-line">
+        {% for tx in transactions %}
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              {% if tx.type == "TRANSFER" %}
+                <span class="w-8 h-8 rounded-lg bg-transfer-tint text-transfer flex items-center justify-center shrink-0">
+                  <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+                </span>
+              {% else %}
+                <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                      style="background-color: {{ tx.category.color_hex|default:'#64748B' }}1A; color: {{ tx.category.color_hex|default:'#64748B' }};">
+                  <i data-lucide="{{ tx.category.icon|default:'circle-dot' }}" class="w-4 h-4"></i>
+                </span>
+              {% endif %}
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-ink truncate">
+                  {% if tx.type == "TRANSFER" %}
+                    {{ tx.wallet.name }} &rarr; {{ tx.destination_wallet.name }}
+                  {% else %}
+                    {{ tx.note|default:tx.category.name }}
+                  {% endif %}
+                </div>
+                <div class="text-[11px] text-ink-muted truncate">
+                  {{ tx.wallet.name }}{% if tx.category and tx.note %} &middot; {{ tx.category.name }}{% endif %}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-sm font-semibold tabular-nums {% if tx.type == 'INCOME' %}text-income{% elif tx.type == 'EXPENSE' %}text-expense{% else %}text-transfer{% endif %}">
+                {% if tx.type == "INCOME" %}+{% elif tx.type == "EXPENSE" %}-{% endif %}{{ tx.amount|floatformat:"2g" }}
+              </span>
+              <a href="{% url 'transactions:update' tx.id %}"
+                 title="แก้ไข"
+                 class="p-1 text-ink-muted hover:text-brand">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </a>
+              <button type="button"
+                      hx-post="{% url 'transactions:delete' tx.id %}"
+                      hx-confirm="ยืนยันการลบรายการนี้?"
+                      hx-swap="none"
+                      title="ลบ"
+                      class="p-1 text-ink-muted hover:text-expense">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="py-14 text-center text-ink-muted">
+        <i data-lucide="calendar-check" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+        <p class="text-xs">ไม่มีรายการในวันนี้</p>
+      </div>
+    {% endif %}
+  </div>
+</div>

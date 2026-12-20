@@ -1,0 +1,41 @@
+{% extends "base_auth.html" %}
+
+{% block title %}เข้าสู่ระบบ{% endblock %}
+{% block subtitle %}เข้าสู่ระบบเพื่อจัดการรายรับ-รายจ่าย{% endblock %}
+
+{% block content %}
+  <form method="post" class="space-y-4">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="px-3 py-2 rounded-lg bg-expense-tint border border-expense/30 text-xs text-expense">
+        {% for error in form.non_field_errors %}
+          <p>{{ error }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div>
+      <label for="id_username" class="block text-xs font-medium text-ink-secondary mb-1">ชื่อผู้ใช้</label>
+      <input type="text" name="username" id="id_username" required autofocus
+             value="{{ form.username.value|default:'' }}"
+             class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+    </div>
+
+    <div>
+      <label for="id_password" class="block text-xs font-medium text-ink-secondary mb-1">รหัสผ่าน</label>
+      <input type="password" name="password" id="id_password" required
+             class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+    </div>
+
+    <button type="submit"
+            class="w-full h-10 rounded-lg bg-brand hover:bg-brand-hover text-white text-sm font-medium transition-colors">
+      เข้าสู่ระบบ
+    </button>
+  </form>
+
+  <div class="mt-5 pt-4 border-t border-line text-center text-xs text-ink-secondary">
+    ยังไม่มีบัญชี?
+    <a href="{% url 'accounts:register' %}" class="text-brand font-medium hover:underline">สมัครสมาชิก</a>
+  </div>
+{% endblock %}

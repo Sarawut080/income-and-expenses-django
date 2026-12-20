@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}ตั้งค่า{% endblock %}
+
+{% block content %}
+  <div class="max-w-lg">
+    <div class="mb-5">
+      <h1 class="text-xl font-semibold text-ink">ตั้งค่า</h1>
+      <p class="text-xs text-ink-muted mt-0.5">ข้อมูลผู้ใช้และค่าเริ่มต้น</p>
+    </div>
+
+    <form method="post" class="surface-card p-5 space-y-4">
+      {% csrf_token %}
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="id_first_name" class="block text-xs font-medium text-ink-secondary mb-1">ชื่อ</label>
+          <input type="text" name="first_name" id="id_first_name"
+                 value="{{ form.first_name.value|default:'' }}"
+                 class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+        </div>
+        <div>
+          <label for="id_last_name" class="block text-xs font-medium text-ink-secondary mb-1">นามสกุล</label>
+          <input type="text" name="last_name" id="id_last_name"
+                 value="{{ form.last_name.value|default:'' }}"
+                 class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+        </div>
+      </div>
+
+      <div>
+        <label for="id_email" class="block text-xs font-medium text-ink-secondary mb-1">อีเมล</label>
+        <input type="email" name="email" id="id_email" required
+               value="{{ form.email.value|default:'' }}"
+               class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+        {% if form.email.errors %}
+          <p class="text-[11px] text-expense mt-1">{{ form.email.errors.0 }}</p>
+        {% endif %}
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="id_default_currency" class="block text-xs font-medium text-ink-secondary mb-1">สกุลเงินเริ่มต้น</label>
+          <input type="text" name="default_currency" id="id_default_currency" maxlength="3"
+                 value="{{ form.default_currency.value|default:'THB' }}"
+                 class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm uppercase text-ink">
+        </div>
+        <div>
+          <label for="id_default_scope" class="block text-xs font-medium text-ink-secondary mb-1">พื้นที่เริ่มต้น</label>
+          <select name="default_scope" id="id_default_scope"
+                  class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+            <option value="PERSONAL" {% if form.default_scope.value == "PERSONAL" %}selected{% endif %}>ส่วนตัว</option>
+            <option value="HOUSEHOLD" {% if form.default_scope.value == "HOUSEHOLD" %}selected{% endif %}>ครัวเรือน</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pt-2 flex justify-end">
+        <button type="submit"
+                class="h-9 px-5 rounded-lg bg-brand hover:bg-brand-hover text-white text-sm font-medium transition-colors">
+          บันทึก
+        </button>
+      </div>
+    </form>
+
+    <div class="surface-card p-5 mt-4 flex items-center justify-between">
+      <div>
+        <div class="text-sm font-medium text-ink">ออกจากระบบ</div>
+        <div class="text-xs text-ink-muted">{{ request.user.username }}</div>
+      </div>
+      <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button type="submit"
+                class="h-9 px-4 rounded-lg border border-expense/40 text-expense hover:bg-expense-tint text-xs font-medium transition-colors">
+          ออกจากระบบ
+        </button>
+      </form>
+    </div>
+  </div>
+{% endblock %}
