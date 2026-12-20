@@ -149,6 +149,7 @@
       computedAmount: "0.00",
       hasOperator: false,
       txDate: defaults.defaultDate || "",
+      walletIds: Array.isArray(defaults.walletIds) ? defaults.walletIds.map(String) : [],
       walletId: defaults.defaultWalletId || "",
       destWalletId: defaults.defaultDestWalletId || "",
       categoryId: defaults.defaultExpenseCategoryId || "",
@@ -158,9 +159,13 @@
 
       init() {
         this.syncDefaultCategory();
+        this.ensureDistinctTransferWallets();
         document.body.addEventListener("closeNumpad", () => {
           this.close();
           this.reset();
+        });
+        document.body.addEventListener("htmx:afterRequest", () => {
+          this.submitting = false;
         });
         window.addEventListener("open-numpad", (evt) => {
           this.open(evt.detail || {});
@@ -183,6 +188,7 @@
         } else {
           this.syncDefaultCategory();
         }
+        this.ensureDistinctTransferWallets();
         this.recalculate();
         this.isOpen = true;
         document.body.style.overflow = "hidden";
@@ -212,6 +218,33 @@
         this.txType = newType;
         this.errorMsg = "";
         this.syncDefaultCategory();
+        this.ensureDistinctTransferWallets();
+      },
+
+      ensureDistinctTransferWallets() {
+        if (this.txType === "TRANSFER" && this.walletIds.length > 1) {
+          if (!this.destWalletId || this.destWalletId === String(this.walletId)) {
+            const alt = this.walletIds.find((id) => id !== String(this.walletId));
+            if (alt) {
+              this.destWalletId = alt;
+            }
+          }
+        }
+      },
+
+      onWalletChange() {
+        this.errorMsg = "";
+        this.ensureDistinctTransferWallets();
+      },
+
+      onDestWalletChange() {
+        this.errorMsg = "";
+        if (this.walletIds.length > 1 && String(this.destWalletId) === String(this.walletId)) {
+          const alt = this.walletIds.find((id) => id !== String(this.destWalletId));
+          if (alt) {
+            this.walletId = alt;
+          }
+        }
       },
 
       syncDefaultCategory() {

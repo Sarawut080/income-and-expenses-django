@@ -120,6 +120,18 @@ body {
   transition: background-color 100ms ease, transform 60ms ease;
 }
 
+/* iOS Safari safe date/month inputs inside grid/flex containers */
+input[type="date"],
+input[type="month"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+}
+}
+
 .numpad-key:active {
   transform: scale(0.97);
 }

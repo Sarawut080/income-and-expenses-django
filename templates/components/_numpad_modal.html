@@ -3,6 +3,7 @@
        defaultDate: '{{ today_iso }}',
        defaultWalletId: '{% if active_wallets %}{{ active_wallets.0.id }}{% endif %}',
        defaultDestWalletId: '{% if active_wallets|length > 1 %}{{ active_wallets.1.id }}{% endif %}',
+       walletIds: [{% for w in active_wallets %}'{{ w.id }}'{% if not forloop.last %},{% endif %}{% endfor %}],
        defaultExpenseCategoryId: '{% if active_expense_categories %}{{ active_expense_categories.0.id }}{% endif %}',
        defaultIncomeCategoryId: '{% if active_income_categories %}{{ active_income_categories.0.id }}{% endif %}'
      })"
@@ -83,11 +84,11 @@
       <!-- Meta Fields -->
       <div class="px-4 py-3 grid grid-cols-2 gap-2.5 border-b border-line">
         <!-- Wallet -->
-        <div>
+        <div class="min-w-0">
           <label class="block text-[11px] font-medium text-ink-muted mb-1"
                  x-text="txType === 'TRANSFER' ? 'จากกระเป๋า' : 'กระเป๋าเงิน'"></label>
-          <select name="wallet" x-model="walletId"
-                  class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+          <select name="wallet" x-model="walletId" @change="onWalletChange()"
+                  class="w-full min-w-0 h-10 sm:h-9 px-2.5 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink">
             {% for w in active_wallets %}
               <option value="{{ w.id }}">{{ w.name }}</option>
             {% empty %}
@@ -97,10 +98,10 @@
         </div>
 
         <!-- Category or Destination Wallet -->
-        <div x-show="txType !== 'TRANSFER'">
+        <div x-show="txType !== 'TRANSFER'" class="min-w-0">
           <label class="block text-[11px] font-medium text-ink-muted mb-1">หมวดหมู่</label>
           <select name="category" x-model="categoryId" :disabled="txType === 'TRANSFER'"
-                  class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+                  class="w-full min-w-0 h-10 sm:h-9 px-2.5 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink">
             <template x-if="txType === 'EXPENSE'">
               <optgroup label="รายจ่าย">
                 {% for cat in active_expense_categories %}
@@ -118,28 +119,28 @@
           </select>
         </div>
 
-        <div x-show="txType === 'TRANSFER'">
+        <div x-show="txType === 'TRANSFER'" class="min-w-0">
           <label class="block text-[11px] font-medium text-ink-muted mb-1">ไปยังกระเป๋า</label>
-          <select name="destination_wallet" x-model="destWalletId" :disabled="txType !== 'TRANSFER'"
-                  class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
+          <select name="destination_wallet" x-model="destWalletId" @change="onDestWalletChange()" :disabled="txType !== 'TRANSFER'"
+                  class="w-full min-w-0 h-10 sm:h-9 px-2.5 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink">
             {% for w in active_wallets %}
-              <option value="{{ w.id }}">{{ w.name }}</option>
+              <option value="{{ w.id }}" {% if active_wallets|length > 1 %}:disabled="walletId === '{{ w.id }}'"{% endif %}>{{ w.name }}</option>
             {% endfor %}
           </select>
         </div>
 
         <!-- Date -->
-        <div>
+        <div class="min-w-0">
           <label class="block text-[11px] font-medium text-ink-muted mb-1">วันที่</label>
           <input type="date" name="transaction_date" x-model="txDate"
-                 class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink tabular-nums">
+                 class="w-full min-w-0 max-w-full appearance-none h-10 sm:h-9 px-2.5 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink tabular-nums">
         </div>
 
         <!-- Note -->
-        <div>
+        <div class="min-w-0">
           <label class="block text-[11px] font-medium text-ink-muted mb-1">หมายเหตุ</label>
           <input type="text" name="note" x-model="note" placeholder="ระบุเพิ่มเติม"
-                 class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink placeholder:text-ink-muted">
+                 class="w-full min-w-0 h-10 sm:h-9 px-2.5 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink placeholder:text-ink-muted">
         </div>
       </div>
 
