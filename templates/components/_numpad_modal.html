@@ -59,6 +59,7 @@
 
     <form hx-post="{% url 'transactions:create' %}"
           hx-swap="none"
+          hx-disabled-elt="#numpad-submit-btn"
           @submit="beforeSubmit($event)"
           class="flex flex-col overflow-y-auto">
       {% csrf_token %}
@@ -170,9 +171,9 @@
 
         <button type="button" @click="press('0')" class="numpad-key col-span-2 h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">0</button>
         <button type="button" @click="press('.')" class="numpad-key h-12 rounded-lg border border-line bg-surface text-lg font-medium text-ink tabular-nums hover:bg-slate-50">.</button>
-        <button type="submit" :disabled="submitting"
+        <button type="submit" id="numpad-submit-btn" :disabled="submitting"
                 class="numpad-key h-12 rounded-lg bg-brand hover:bg-brand-hover disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-1">
-          <span>บันทึก</span>
+          <span x-text="submitting ? 'กำลังบันทึก...' : 'บันทึก'">บันทึก</span>
         </button>
       </div>
     </form>

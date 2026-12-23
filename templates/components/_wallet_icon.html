@@ -1,0 +1,15 @@
+{% load static %}
+{% if info.is_bank %}
+  <span class="{{ box_cls }} flex items-center justify-center shrink-0 overflow-hidden"
+        style="background-color: {{ info.bg }};"
+        title="{{ info.full_name }}">
+    <img src="{% static info.svg_path %}"
+         alt="{{ info.label }}"
+         class="{{ img_cls }} object-contain select-none pointer-events-none"
+         loading="lazy">
+  </span>
+{% else %}
+  <span class="{{ box_cls }} bg-brand-tint text-brand flex items-center justify-center shrink-0">
+    <i data-lucide="{{ info.lucide_name }}" class="{{ lucide_cls }}"></i>
+  </span>
+{% endif %}

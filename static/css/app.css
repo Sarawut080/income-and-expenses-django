@@ -130,6 +130,47 @@ input[type="month"] {
   width: 100%;
   box-sizing: border-box;
 }
+
+/* Prevent mobile double-tap zoom on rapid taps (numpad, quick add, calendar) */
+html,
+body,
+button,
+a,
+input,
+select,
+textarea,
+[role="button"],
+.numpad-key {
+  touch-action: manipulation;
+}
+
+/* Prevent iOS Safari auto-zoom when focusing form fields under 16px */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Visual confirmation flash on 1-Tap Quick Add buttons */
+.quick-add-saved {
+  background-color: var(--color-income-tint) !important;
+  border-color: rgba(5, 150, 105, 0.45) !important;
+  color: var(--color-income) !important;
+}
+
+.quick-add-saved [data-quick-default] {
+  display: none;
+}
+
+.quick-add-saved [data-quick-saved] {
+  display: inline-flex;
+}
+
+[data-quick-saved] {
+  display: none;
+}
 }
 
 .numpad-key:active {

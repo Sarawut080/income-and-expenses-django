@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load wallet_icons %}
 
 {% block title %}กระเป๋าและงบ{% endblock %}
 
@@ -9,7 +10,37 @@
   </div>
 
   <!-- 1. Wallets Section -->
-  <section class="mb-8">
+  <section class="mb-8"
+           x-data="{
+             editOpen: false,
+             editAction: '',
+             editName: '',
+             editBalance: '0.00',
+             editCurrency: 'THB',
+             icon: 'wallet',
+             iconTab: 'general',
+             labels: {
+               {% for bank in thai_bank_choices %}'{{ bank.value }}': '{{ bank.label|escapejs }}',{% endfor %}
+               {% for icon_name, icon_label in wallet_lucide_icons %}'{{ icon_name }}': '{{ icon_label|escapejs }}'{% if not forloop.last %},{% endif %}{% endfor %}
+             },
+             selectIcon(val) {
+               this.icon = val;
+             },
+             selectedLabel() {
+               return this.labels[this.icon] || this.icon;
+             },
+             openEdit(btn) {
+               this.editAction = btn.dataset.action;
+               this.editName = btn.dataset.name;
+               this.editBalance = btn.dataset.balance;
+               this.editCurrency = btn.dataset.currency || 'THB';
+               this.icon = btn.dataset.icon || 'wallet';
+               this.iconTab = this.icon.startsWith('bank:') ? 'bank' : 'general';
+               this.editOpen = true;
+               this.$nextTick(() => { if (window.refreshLucide) window.refreshLucide(); });
+             }
+           }"
+           @keydown.escape.window="if (editOpen) editOpen = false">
     <div class="flex items-center justify-between mb-3">
       <h2 class="text-sm font-semibold text-ink">กระเป๋าเงิน</h2>
       <span class="text-xs text-ink-muted">{{ wallet_balances|length }} รายการ</span>
@@ -20,9 +51,7 @@
         <div class="surface-card p-4 flex flex-col justify-between {% if item.wallet.is_archived %}opacity-60{% endif %}">
           <div class="flex items-start justify-between gap-2 mb-3">
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="w-9 h-9 rounded-lg bg-brand-tint text-brand flex items-center justify-center shrink-0">
-                <i data-lucide="{{ item.wallet.icon|default:'wallet' }}" class="w-4 h-4"></i>
-              </span>
+              {% wallet_icon item.wallet.icon size="md" %}
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-ink truncate">{{ item.wallet.name }}</div>
                 <div class="text-[11px] text-ink-muted">
@@ -30,13 +59,26 @@
                 </div>
               </div>
             </div>
-            <form method="post" action="{% url 'transactions:wallet_archive' item.wallet.id %}">
-              {% csrf_token %}
-              <button type="submit" title="{% if item.wallet.is_archived %}กู้คืน{% else %}เก็บเข้าคลัง{% endif %}"
-                      class="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-slate-100">
-                <i data-lucide="{% if item.wallet.is_archived %}archive-restore{% else %}archive{% endif %}" class="w-4 h-4"></i>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button"
+                      data-action="{% url 'transactions:wallet_update' item.wallet.id %}"
+                      data-name="{{ item.wallet.name }}"
+                      data-balance="{{ item.wallet.initial_balance }}"
+                      data-currency="{{ item.wallet.currency }}"
+                      data-icon="{{ item.wallet.icon }}"
+                      @click="openEdit($el)"
+                      title="แก้ไขกระเป๋า"
+                      class="p-1.5 rounded-lg text-ink-muted hover:text-brand hover:bg-brand-tint transition-colors">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
               </button>
-            </form>
+              <form method="post" action="{% url 'transactions:wallet_archive' item.wallet.id %}">
+                {% csrf_token %}
+                <button type="submit" title="{% if item.wallet.is_archived %}กู้คืน{% else %}เก็บเข้าคลัง{% endif %}"
+                        class="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-slate-100">
+                  <i data-lucide="{% if item.wallet.is_archived %}archive-restore{% else %}archive{% endif %}" class="w-4 h-4"></i>
+                </button>
+              </form>
+            </div>
           </div>
           <div class="text-xl font-semibold text-ink tabular-nums">
             {{ item.balance|floatformat:"2g" }} <span class="text-xs font-normal text-ink-muted">฿</span>
@@ -56,39 +98,99 @@
 
     <!-- Add Wallet Form -->
     <form method="post" action="{% url 'transactions:wallet_create' %}"
-          x-data="{ icon: 'wallet' }"
-          class="surface-card p-4">
+          x-data="{
+            icon: 'bank:kbank',
+            iconTab: 'bank',
+            labels: {
+              {% for bank in thai_bank_choices %}'{{ bank.value }}': '{{ bank.label|escapejs }}',{% endfor %}
+              {% for icon_name, icon_label in wallet_lucide_icons %}'{{ icon_name }}': '{{ icon_label|escapejs }}'{% if not forloop.last %},{% endif %}{% endfor %}
+            },
+            selectIcon(val) {
+              this.icon = val;
+            },
+            selectedLabel() {
+              return this.labels[this.icon] || this.icon;
+            }
+          }"
+          class="surface-card p-4 space-y-3">
       {% csrf_token %}
       <input type="hidden" name="currency" value="THB">
       <input type="hidden" name="icon" :value="icon">
-      <div class="text-xs font-semibold text-ink mb-3">เพิ่มกระเป๋าใหม่</div>
+      <div class="text-xs font-semibold text-ink">เพิ่มกระเป๋าใหม่</div>
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-        <div class="sm:col-span-4">
+        <div class="sm:col-span-6">
           <label class="block text-[11px] text-ink-muted mb-1">ชื่อกระเป๋า</label>
-          <input type="text" name="name" required placeholder="เช่น บัญชีออมทรัพย์"
-                 class="w-full h-9 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+          <input type="text" name="name" required placeholder="เช่น บัญชีกสิกร, เงินสดสำรอง"
+                 class="w-full h-10 sm:h-9 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink">
         </div>
-        <div class="sm:col-span-3">
+        <div class="sm:col-span-4">
           <label class="block text-[11px] text-ink-muted mb-1">ยอดเริ่มต้น (บาท)</label>
           <input type="number" step="0.01" name="initial_balance" value="0.00"
-                 class="w-full h-9 px-3 rounded-lg border border-line bg-surface text-sm tabular-nums text-ink">
-        </div>
-        <div class="sm:col-span-3">
-          <label class="block text-[11px] text-ink-muted mb-1">ไอคอน</label>
-          <select x-model="icon" class="w-full h-9 px-2.5 rounded-lg border border-line bg-surface text-sm text-ink">
-            {% for ic in lucide_icon_choices %}
-              <option value="{{ ic }}">{{ ic }}</option>
-            {% endfor %}
-          </select>
+                 class="w-full h-10 sm:h-9 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm tabular-nums text-ink">
         </div>
         <div class="sm:col-span-2">
           <button type="submit"
-                  class="w-full h-9 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium transition-colors">
+                  class="w-full h-10 sm:h-9 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium transition-colors">
             เพิ่มกระเป๋า
           </button>
         </div>
       </div>
+
+      <div>
+        <label class="block text-[11px] text-ink-muted mb-1.5">เลือกไอคอน / ธนาคาร</label>
+        {% include "components/_wallet_icon_picker.html" %}
+      </div>
     </form>
+
+    <!-- Edit Wallet Modal -->
+    <div x-show="editOpen" x-cloak class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div x-show="editOpen" @click="editOpen = false" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"></div>
+      <form method="post" :action="editAction"
+            x-show="editOpen"
+            class="relative z-10 w-full sm:max-w-lg bg-surface border border-line rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        {% csrf_token %}
+        <input type="hidden" name="currency" :value="editCurrency">
+        <input type="hidden" name="icon" :value="icon">
+
+        <div class="px-4 py-3 border-b border-line flex items-center justify-between shrink-0">
+          <h3 class="text-sm font-semibold text-ink">แก้ไขกระเป๋าเงิน</h3>
+          <button type="button" @click="editOpen = false" class="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-slate-100">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="p-4 space-y-3 overflow-y-auto">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-ink-muted mb-1">ชื่อกระเป๋า</label>
+              <input type="text" name="name" x-model="editName" required
+                     class="w-full h-10 sm:h-9 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink">
+            </div>
+            <div>
+              <label class="block text-[11px] text-ink-muted mb-1">ยอดเริ่มต้น (บาท)</label>
+              <input type="number" step="0.01" name="initial_balance" x-model="editBalance"
+                     class="w-full h-10 sm:h-9 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm tabular-nums text-ink">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-ink-muted mb-1.5">เลือกไอคอน / ธนาคาร</label>
+            {% include "components/_wallet_icon_picker.html" %}
+          </div>
+        </div>
+
+        <div class="px-4 py-3 border-t border-line bg-canvas flex items-center justify-end gap-2 shrink-0 pb-safe">
+          <button type="button" @click="editOpen = false"
+                  class="px-4 h-9 rounded-lg border border-line bg-surface text-xs font-medium text-ink-secondary hover:bg-slate-50">
+            ยกเลิก
+          </button>
+          <button type="submit"
+                  class="px-4 h-9 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium">
+            บันทึกการแก้ไข
+          </button>
+        </div>
+      </form>
+    </div>
   </section>
 
   <!-- 2. Monthly Budgets Section -->
@@ -303,7 +405,7 @@
 
       <!-- Add Category with Clickable Lucide Icon Picker -->
       <form method="post" action="{% url 'transactions:category_create' %}"
-            x-data="{ selectedIcon: 'tag', selectedColor: '#0F766E' }"
+            x-data="{ selectedIcon: 'utensils', selectedColor: '#0F766E' }"
             class="lg:col-span-5 surface-card p-4 space-y-3 self-start">
         {% csrf_token %}
         <input type="hidden" name="icon" :value="selectedIcon">
@@ -334,14 +436,15 @@
 
         <div>
           <label class="block text-[11px] text-ink-muted mb-1.5">เลือกไอคอน</label>
-          <div class="grid grid-cols-6 gap-1.5 max-h-36 overflow-y-auto p-1 border border-line rounded-lg bg-canvas">
-            {% for ic in lucide_icon_choices %}
+          <div class="grid grid-cols-5 sm:grid-cols-6 gap-1.5 max-h-40 overflow-y-auto p-1.5 border border-line rounded-lg bg-canvas">
+            {% for icon_name, icon_label in lucide_icon_choices %}
               <button type="button"
-                      @click="selectedIcon = '{{ ic }}'"
-                      :class="selectedIcon === '{{ ic }}' ? 'bg-brand text-white border-brand' : 'bg-surface text-ink-secondary border-line hover:bg-slate-50'"
-                      title="{{ ic }}"
-                      class="h-8 rounded-md border flex items-center justify-center transition-colors">
-                <i data-lucide="{{ ic }}" class="w-4 h-4"></i>
+                      @click="selectedIcon = '{{ icon_name }}'"
+                      :class="selectedIcon === '{{ icon_name }}' ? 'bg-brand text-white border-brand' : 'bg-surface text-ink-secondary border-line hover:bg-slate-50'"
+                      title="{{ icon_label }}"
+                      aria-label="{{ icon_label }}"
+                      class="h-9 rounded-md border flex items-center justify-center transition-colors">
+                <i data-lucide="{{ icon_name }}" class="w-4 h-4"></i>
               </button>
             {% endfor %}
           </div>

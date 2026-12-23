@@ -258,12 +258,19 @@ def get_monthly_calendar(workspace, user, year: int, month: int) -> dict:
 
     prev_y, prev_m = _shift_month(year, month, -1)
     next_y, next_m = _shift_month(year, month, 1)
+    min_year = min(today.year - 5, year)
+    max_year = max(today.year + 2, year)
 
     return {
         "year": year,
         "month": month,
         "month_key": f"{year:04d}-{month:02d}",
         "month_label": f"{THAI_MONTHS_FULL[month]} {year + 543}",
+        "month_choices": [(m, THAI_MONTHS_FULL[m]) for m in range(1, 13)],
+        "year_choices": [(y, y + 543) for y in range(min_year, max_year + 1)],
+        "is_current_month": year == today.year and month == today.month,
+        "today_year": today.year,
+        "today_month": today.month,
         "prev_year": prev_y,
         "prev_month": prev_m,
         "next_year": next_y,

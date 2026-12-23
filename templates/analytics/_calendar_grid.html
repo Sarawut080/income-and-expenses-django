@@ -17,24 +17,55 @@
         <span>ไม่ใช้เงิน {{ no_spend_count }} วัน</span>
       </span>
 
+      {% if not is_current_month %}
+        <button type="button"
+                hx-get="{% url 'analytics:calendar' %}?year={{ today_year }}&month={{ today_month }}"
+                hx-target="#calendar-grid-container"
+                hx-swap="outerHTML"
+                class="px-2.5 py-1.5 rounded-lg border border-brand/30 bg-brand-tint text-brand text-xs font-medium hover:bg-brand/10 transition-colors">
+          วันนี้
+        </button>
+      {% endif %}
+
       <div class="inline-flex items-center rounded-lg border border-line bg-surface overflow-hidden">
         <button type="button"
                 hx-get="{% url 'analytics:calendar' %}?year={{ prev_year }}&month={{ prev_month }}"
                 hx-target="#calendar-grid-container"
                 hx-swap="outerHTML"
                 title="เดือนก่อนหน้า"
-                class="p-2 text-ink-secondary hover:bg-slate-50 transition-colors">
+                aria-label="เดือนก่อนหน้า"
+                class="p-2 text-ink-secondary hover:bg-slate-50 transition-colors shrink-0">
           <i data-lucide="chevron-left" class="w-4 h-4"></i>
         </button>
-        <span class="px-3 text-sm font-medium text-ink tabular-nums border-x border-line">
-          {{ month_label }}
-        </span>
+
+        <form hx-get="{% url 'analytics:calendar' %}"
+              hx-trigger="change"
+              hx-target="#calendar-grid-container"
+              hx-swap="outerHTML"
+              class="flex items-center border-x border-line divide-x divide-line">
+          <select name="month"
+                  aria-label="เลือกเดือน"
+                  class="h-9 pl-2.5 pr-1 bg-surface text-ink text-base sm:text-sm font-medium focus:outline-none cursor-pointer">
+            {% for m_val, m_label in month_choices %}
+              <option value="{{ m_val }}" {% if m_val == month %}selected{% endif %}>{{ m_label }}</option>
+            {% endfor %}
+          </select>
+          <select name="year"
+                  aria-label="เลือกปี"
+                  class="h-9 pl-2 pr-2 bg-surface text-ink text-base sm:text-sm font-medium tabular-nums focus:outline-none cursor-pointer">
+            {% for y_val, y_be in year_choices %}
+              <option value="{{ y_val }}" {% if y_val == year %}selected{% endif %}>{{ y_be }}</option>
+            {% endfor %}
+          </select>
+        </form>
+
         <button type="button"
                 hx-get="{% url 'analytics:calendar' %}?year={{ next_year }}&month={{ next_month }}"
                 hx-target="#calendar-grid-container"
                 hx-swap="outerHTML"
                 title="เดือนถัดไป"
-                class="p-2 text-ink-secondary hover:bg-slate-50 transition-colors">
+                aria-label="เดือนถัดไป"
+                class="p-2 text-ink-secondary hover:bg-slate-50 transition-colors shrink-0">
           <i data-lucide="chevron-right" class="w-4 h-4"></i>
         </button>
       </div>

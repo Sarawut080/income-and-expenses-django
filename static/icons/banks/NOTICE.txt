@@ -1,0 +1,7 @@
+Thai bank vector icons in this directory are sourced from omise/banks-logo (MIT License):
+https://github.com/omise/banks-logo
+
+Note: Bank names and logos remain trademarks of their respective financial institutions.
+Adjustments made locally:
+- kk.svg renamed to kkp.svg (Kiatnakin Phatra Bank).
+- bay.svg fill adjusted from #FFFFFF to #4B3200 for contrast against #FEC43B.

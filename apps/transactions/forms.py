@@ -5,6 +5,10 @@ from decimal import Decimal
 from django import forms
 from django.utils import timezone
 
+from apps.transactions.icons import (
+    VALID_LUCIDE_ICON_NAMES,
+    VALID_WALLET_ICON_VALUES,
+)
 from apps.transactions.models import (
     CategoryType,
     Frequency,
@@ -46,7 +50,10 @@ class WalletForm(forms.Form):
         return (self.cleaned_data.get("currency") or "THB").strip().upper()[:3]
 
     def clean_icon(self):
-        return (self.cleaned_data.get("icon") or "wallet").strip()[:40]
+        val = (self.cleaned_data.get("icon") or "wallet").strip()[:40]
+        if val in VALID_WALLET_ICON_VALUES:
+            return val
+        return "wallet"
 
 
 class CategoryForm(forms.Form):
@@ -56,7 +63,10 @@ class CategoryForm(forms.Form):
     color_hex = forms.CharField(max_length=7, initial="#64748b", required=False, label="สี")
 
     def clean_icon(self):
-        return (self.cleaned_data.get("icon") or "wallet").strip()[:40]
+        val = (self.cleaned_data.get("icon") or "wallet").strip()[:40]
+        if val in VALID_LUCIDE_ICON_NAMES:
+            return val
+        return "wallet"
 
     def clean_color_hex(self):
         val = (self.cleaned_data.get("color_hex") or "#64748b").strip()

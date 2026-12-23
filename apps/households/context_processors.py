@@ -7,30 +7,12 @@ from django.utils import timezone
 from apps.accounts.models import Scope
 from apps.households.middleware import make_personal_workspace
 from apps.households.models import HouseholdMember
+from apps.transactions.icons import (
+    LUCIDE_ICON_CHOICES,
+    THAI_BANK_LIST,
+    WALLET_LUCIDE_ICONS,
+)
 from apps.transactions.models import Category, CategoryType, QuickTemplate, Wallet
-
-LUCIDE_ICON_CHOICES = [
-    ("utensils", "อาหาร"),
-    ("coffee", "เครื่องดื่ม"),
-    ("car", "เดินทาง"),
-    ("home", "ที่อยู่อาศัย"),
-    ("zap", "น้ำ/ไฟ"),
-    ("shopping-bag", "ช้อปปิ้ง"),
-    ("heart-pulse", "สุขภาพ"),
-    ("smartphone", "มือถือ/เน็ต"),
-    ("book-open", "การศึกษา"),
-    ("gamepad-2", "บันเทิง"),
-    ("plane", "ท่องเที่ยว"),
-    ("gift", "ของขวัญ"),
-    ("banknote", "เงินสด"),
-    ("briefcase", "งาน/เงินเดือน"),
-    ("landmark", "ธนาคาร"),
-    ("credit-card", "บัตรเครดิต"),
-    ("piggy-bank", "ออมเงิน"),
-    ("wallet", "กระเป๋าเงิน"),
-    ("trending-up", "ลงทุน"),
-    ("coins", "เหรียญ/อื่นๆ"),
-]
 
 
 def workspace_context(request) -> dict:
@@ -43,6 +25,8 @@ def workspace_context(request) -> dict:
         "today_iso": today.isoformat(),
         "current_month_key": today.strftime("%Y-%m"),
         "lucide_icon_choices": LUCIDE_ICON_CHOICES,
+        "thai_bank_choices": THAI_BANK_LIST,
+        "wallet_lucide_icons": WALLET_LUCIDE_ICONS,
         "user_households": [],
         "active_wallets": Wallet.objects.none(),
         "active_categories": Category.objects.none(),

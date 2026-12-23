@@ -29,6 +29,35 @@
     refreshLucide();
   });
 
+  // Visual confirmation flash on 1-Tap Quick Add buttons
+  document.body.addEventListener("htmx:afterRequest", function (event) {
+    const detail = event.detail || {};
+    const elt = detail.elt;
+    if (elt && elt.hasAttribute && elt.hasAttribute("data-quick-add") && detail.successful) {
+      elt.classList.add("quick-add-saved");
+      if (elt.__quickResetTimer) {
+        window.clearTimeout(elt.__quickResetTimer);
+      }
+      elt.__quickResetTimer = window.setTimeout(() => {
+        elt.classList.remove("quick-add-saved");
+      }, 1400);
+    }
+
+    // Fallback error toast if server returned an HTTP error without HX-Trigger showToast
+    if (detail.failed && detail.xhr) {
+      const trig = detail.xhr.getResponseHeader("HX-Trigger") || "";
+      if (!trig.includes("showToast") && typeof window.pushToast === "function") {
+        window.pushToast("ดำเนินการไม่สำเร็จ กรุณาลองใหม่", "error");
+      }
+    }
+  });
+
+  document.body.addEventListener("htmx:sendError", function () {
+    if (typeof window.pushToast === "function") {
+      window.pushToast("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ", "error");
+    }
+  });
+
   // Global Alpine Toast component
   window.toastManager = function toastManager(initialMessages) {
     return {
@@ -36,16 +65,21 @@
       nextId: 1,
 
       init() {
+        window.pushToast = (message, level) => this.push(message, level);
+
         if (Array.isArray(initialMessages) && initialMessages.length > 0) {
           initialMessages.forEach((item) => {
             this.push(item.message, item.level || "success");
           });
         }
 
-        window.addEventListener("showToast", (evt) => {
+        // Canonical HTMX HX-Trigger bubbling target is document.body
+        document.body.addEventListener("showToast", (evt) => {
           const detail = evt.detail || {};
           if (detail.message) {
             this.push(detail.message, detail.level || "success");
+          } else if (typeof detail.value === "string") {
+            this.push(detail.value, "success");
           }
         });
       },
@@ -55,7 +89,6 @@
         const id = this.nextId;
         this.nextId += 1;
         this.toasts.push({ id: id, message: message, level: normalized, visible: true });
-        this.$nextTick(() => refreshLucide());
 
         const duration = normalized === "error" ? 5000 : 3500;
         window.setTimeout(() => {

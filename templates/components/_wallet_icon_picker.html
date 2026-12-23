@@ -1,0 +1,64 @@
+{% load static %}
+<div class="space-y-2.5">
+  <!-- Tabs + Selected Preview -->
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+      <button type="button"
+              @click="iconTab = 'bank'"
+              :class="iconTab === 'bank' ? 'bg-surface text-brand shadow-xs font-semibold' : 'text-ink-secondary hover:text-ink'"
+              class="px-2.5 py-1 rounded-md transition-colors">
+        ธนาคารไทย
+      </button>
+      <button type="button"
+              @click="iconTab = 'general'"
+              :class="iconTab === 'general' ? 'bg-surface text-brand shadow-xs font-semibold' : 'text-ink-secondary hover:text-ink'"
+              class="px-2.5 py-1 rounded-md transition-colors">
+        ไอคอนทั่วไป
+      </button>
+    </div>
+
+    <div class="inline-flex items-center gap-1.5 text-[11px] text-ink-secondary">
+      <span>เลือกอยู่:</span>
+      <span class="font-medium text-ink" x-text="selectedLabel()"></span>
+    </div>
+  </div>
+
+  <!-- Thai Banks Grid -->
+  <div x-show="iconTab === 'bank'"
+       class="grid grid-cols-3 sm:grid-cols-6 gap-2 max-h-56 overflow-y-auto p-2 border border-line rounded-xl bg-canvas">
+    {% for bank in thai_bank_choices %}
+      <button type="button"
+              @click="selectIcon('{{ bank.value }}', '{{ bank.label|escapejs }}')"
+              :class="icon === '{{ bank.value }}' ? 'border-brand ring-2 ring-brand/25 bg-brand-tint/60' : 'border-line bg-surface hover:border-slate-300'"
+              title="{{ bank.full_name }}"
+              class="p-2 rounded-lg border flex flex-col items-center justify-center gap-1.5 transition-colors">
+        <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+              style="background-color: {{ bank.bg }};">
+          <img src="{% static bank.svg_path %}"
+               alt="{{ bank.label }}"
+               class="w-5 h-5 object-contain select-none pointer-events-none"
+               loading="lazy">
+        </span>
+        <span class="text-[10px] leading-tight text-ink text-center truncate w-full">{{ bank.label }}</span>
+      </button>
+    {% endfor %}
+  </div>
+
+  <!-- General Lucide Wallet Icons Grid -->
+  <div x-show="iconTab === 'general'" x-cloak
+       class="grid grid-cols-4 sm:grid-cols-8 gap-2 p-2 border border-line rounded-xl bg-canvas">
+    {% for icon_name, icon_label in wallet_lucide_icons %}
+      <button type="button"
+              @click="selectIcon('{{ icon_name }}', '{{ icon_label|escapejs }}')"
+              :class="icon === '{{ icon_name }}' ? 'border-brand ring-2 ring-brand/25 bg-brand-tint/60 text-brand' : 'border-line bg-surface text-ink-secondary hover:border-slate-300'"
+              title="{{ icon_label }}"
+              class="p-2 rounded-lg border flex flex-col items-center justify-center gap-1 transition-colors">
+        <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+              :class="icon === '{{ icon_name }}' ? 'bg-brand text-white' : 'bg-slate-100 text-ink-secondary'">
+          <i data-lucide="{{ icon_name }}" class="w-4 h-4"></i>
+        </span>
+        <span class="text-[10px] leading-tight text-ink text-center truncate w-full">{{ icon_label }}</span>
+      </button>
+    {% endfor %}
+  </div>
+</div>

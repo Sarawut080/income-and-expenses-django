@@ -181,7 +181,7 @@ def transaction_create(request):
 
     cd = form.cleaned_data
     try:
-        _, alert = TransactionService.create_transaction(
+        tx, alert = TransactionService.create_transaction(
             request.workspace,
             request.user,
             tx_type=cd["type"],
@@ -208,7 +208,14 @@ def transaction_create(request):
         messages.error(request, exc.message)
         return _redirect_back(request)
 
-    toast_msg = alert.message if alert else "บันทึกแล้ว"
+    if tx.type == TransactionType.INCOME:
+        sign = "+"
+    elif tx.type == TransactionType.EXPENSE:
+        sign = "-"
+    else:
+        sign = ""
+    saved_msg = f"บันทึกแล้ว · {sign}{tx.amount:,.2f} ฿"
+    toast_msg = alert.message if alert else saved_msg
     toast_level = alert.level if alert else "success"
 
     if request.htmx:
@@ -223,7 +230,7 @@ def transaction_create(request):
     if alert:
         messages.warning(request, alert.message)
     else:
-        messages.success(request, "บันทึกแล้ว")
+        messages.success(request, saved_msg)
     return _redirect_back(request)
 
 
@@ -320,7 +327,7 @@ def transaction_delete(request, pk: int):
 @require_POST
 def quick_add(request, template_id: int):
     try:
-        _, alert = TransactionService.execute_quick_template(
+        tx, alert = TransactionService.execute_quick_template(
             request.workspace,
             request.user,
             template_id,
@@ -341,7 +348,9 @@ def quick_add(request, template_id: int):
         messages.error(request, exc.message)
         return _redirect_back(request)
 
-    toast_msg = alert.message if alert else "บันทึกแล้ว"
+    sign = "+" if tx.type == TransactionType.INCOME else "-"
+    saved_msg = f"บันทึกแล้ว · {tx.note} {sign}{tx.amount:,.2f} ฿"
+    toast_msg = alert.message if alert else saved_msg
     toast_level = alert.level if alert else "success"
     if request.htmx:
         return _htmx_trigger(
@@ -353,7 +362,7 @@ def quick_add(request, template_id: int):
     if alert:
         messages.warning(request, alert.message)
     else:
-        messages.success(request, "บันทึกแล้ว")
+        messages.success(request, saved_msg)
     return _redirect_back(request)
 
 
