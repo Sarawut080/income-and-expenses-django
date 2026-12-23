@@ -135,6 +135,25 @@ uv run python manage.py run_recurring
      cloudflared tunnel --url http://127.0.0.1:8000 --no-autoupdate
      ```
   3. นำลิงก์ `https://*.trycloudflare.com` ที่แสดงขึ้นไปเปิดบนมือถือได้ทันที (โปรเจกต์รองรับ `.trycloudflare.com` ใน `development.py` แล้ว)
+- **ผ่าน ngrok Static Domain (HTTPS ถาวร):**
+  1. ติดตั้ง `ngrok`:
+     ```powershell
+     winget install --id Ngrok.Ngrok --exact
+     ```
+  2. สมัคร/เข้าสู่ระบบที่ [dashboard.ngrok.com](https://dashboard.ngrok.com/) แล้วผูก Authtoken (ทำครั้งเดียว):
+     ```powershell
+     ngrok config add-authtoken <YOUR_AUTHTOKEN>
+     ```
+  3. ใส่ชื่อ Static Domain ที่ได้จากเมนู *Domains* (และพอร์ตที่รัน Django หากไม่ใช่ `8002`) ลงในไฟล์ `.env`:
+     ```ini
+     NGROK_DOMAIN=your-domain.ngrok-free.dev
+     NGROK_PORT=8002
+     ```
+  4. รันสคริปต์เปิด Django + ลิงก์ถาวรพร้อมกัน:
+     ```powershell
+     .\scripts\start_permanent_link.ps1
+     ```
+  5. เปิดใช้งานได้ทันทีที่ `https://<NGROK_DOMAIN>` (ต้องเปิดคอมพิวเตอร์และรันสคริปต์ทิ้งไว้ขณะใช้งาน)
 
 ### รันชุดทดสอบและตรวจสอบโค้ด
 

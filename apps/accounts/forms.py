@@ -18,10 +18,13 @@ class LoginForm(forms.Form):
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
     )
 
-    def __init__(self, request=None, *args, **kwargs):
+    def __init__(self, request=None, data=None, *args, **kwargs):
         self.request = request
         self.user_cache = None
-        super().__init__(*args, **kwargs)
+        if data is not None and not data.get("identifier") and data.get("username"):
+            data = data.copy()
+            data["identifier"] = data["username"]
+        super().__init__(data, *args, **kwargs)
 
     def clean(self):
         cleaned = super().clean()
@@ -32,12 +35,10 @@ class LoginForm(forms.Form):
             username = identifier
             if "@" in identifier:
                 matched = User.objects.filter(email__iexact=identifier).first()
-                if matched:
-                    username = matched.username
             else:
                 matched = User.objects.filter(username__iexact=identifier).first()
-                if matched:
-                    username = matched.username
+            if matched:
+                username = matched.username
 
             user = authenticate(self.request, username=username, password=password)
             if user is None:

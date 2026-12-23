@@ -158,11 +158,13 @@ def test_mobile_zoom_prevention_and_toast_wiring():
     assert "data-lucide" not in toast_section
 
 
+@pytest.mark.django_db
 def test_login_form_post_works_with_username_case_insensitive_and_email(client, user_a):
-    # Template must render the exact field name expected by LoginForm
+    # Template must render the exact field name expected by LoginForm and prevent stale caching
     get_resp = client.get(reverse("accounts:login"))
     assert get_resp.status_code == 200
     assert 'name="identifier"' in get_resp.content.decode("utf-8")
+    assert "no-store" in get_resp.headers.get("Cache-Control", "")
 
     # Wrong password surfaces visible error message
     bad_resp = client.post(
@@ -179,6 +181,15 @@ def test_login_form_post_works_with_username_case_insensitive_and_email(client, 
     )
     assert resp_user.status_code == 302
     assert resp_user["Location"] == reverse("analytics:dashboard")
+    client.logout()
+
+    # Backward-compatible legacy username field (stale cached form)
+    resp_legacy = client.post(
+        reverse("accounts:login"),
+        {"username": user_a.username, "password": "password123"},
+    )
+    assert resp_legacy.status_code == 302
+    assert resp_legacy["Location"] == reverse("analytics:dashboard")
     client.logout()
 
     # Login by email (different case)
