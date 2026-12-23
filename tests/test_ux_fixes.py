@@ -156,3 +156,35 @@ def test_mobile_zoom_prevention_and_toast_wiring():
     )[0]
     assert "<svg" in toast_section
     assert "data-lucide" not in toast_section
+
+
+def test_login_form_post_works_with_username_case_insensitive_and_email(client, user_a):
+    # Template must render the exact field name expected by LoginForm
+    get_resp = client.get(reverse("accounts:login"))
+    assert get_resp.status_code == 200
+    assert 'name="identifier"' in get_resp.content.decode("utf-8")
+
+    # Wrong password surfaces visible error message
+    bad_resp = client.post(
+        reverse("accounts:login"),
+        {"identifier": user_a.username, "password": "wrong-password"},
+    )
+    assert bad_resp.status_code == 200
+    assert "ไม่ถูกต้อง" in bad_resp.content.decode("utf-8")
+
+    # Login by username (different case)
+    resp_user = client.post(
+        reverse("accounts:login"),
+        {"identifier": user_a.username.upper(), "password": "password123"},
+    )
+    assert resp_user.status_code == 302
+    assert resp_user["Location"] == reverse("analytics:dashboard")
+    client.logout()
+
+    # Login by email (different case)
+    resp_email = client.post(
+        reverse("accounts:login"),
+        {"identifier": user_a.email.upper(), "password": "password123"},
+    )
+    assert resp_email.status_code == 302
+    assert resp_email["Location"] == reverse("analytics:dashboard")

@@ -16,16 +16,24 @@
     {% endif %}
 
     <div>
-      <label for="id_username" class="block text-xs font-medium text-ink-secondary mb-1">ชื่อผู้ใช้</label>
-      <input type="text" name="username" id="id_username" required autofocus
-             value="{{ form.username.value|default:'' }}"
-             class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+      <label for="id_identifier" class="block text-xs font-medium text-ink-secondary mb-1">ชื่อผู้ใช้หรืออีเมล</label>
+      <input type="text" name="identifier" id="id_identifier" required autofocus
+             autocomplete="username"
+             value="{{ form.identifier.value|default:'' }}"
+             class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink">
+      {% if form.identifier.errors %}
+        <p class="text-[11px] text-expense mt-1">{{ form.identifier.errors.0 }}</p>
+      {% endif %}
     </div>
 
     <div>
       <label for="id_password" class="block text-xs font-medium text-ink-secondary mb-1">รหัสผ่าน</label>
       <input type="password" name="password" id="id_password" required
-             class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-sm text-ink">
+             autocomplete="current-password"
+             class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink">
+      {% if form.password.errors %}
+        <p class="text-[11px] text-expense mt-1">{{ form.password.errors.0 }}</p>
+      {% endif %}
     </div>
 
     <button type="submit"

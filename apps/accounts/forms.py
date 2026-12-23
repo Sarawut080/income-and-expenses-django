@@ -34,10 +34,14 @@ class LoginForm(forms.Form):
                 matched = User.objects.filter(email__iexact=identifier).first()
                 if matched:
                     username = matched.username
+            else:
+                matched = User.objects.filter(username__iexact=identifier).first()
+                if matched:
+                    username = matched.username
 
             user = authenticate(self.request, username=username, password=password)
             if user is None:
-                raise forms.ValidationError("อีเมลหรือรหัสผ่านไม่ถูกต้อง")
+                raise forms.ValidationError("ชื่อผู้ใช้ อีเมล หรือรหัสผ่านไม่ถูกต้อง")
             if not user.is_active:
                 raise forms.ValidationError("บัญชีถูกระงับ")
             self.user_cache = user
