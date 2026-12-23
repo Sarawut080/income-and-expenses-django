@@ -171,6 +171,12 @@ textarea,
 [data-quick-saved] {
   display: none;
 }
+
+/* Strip native iOS Safari pill chrome on custom-styled selects */
+select.appearance-none {
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 0;
 }
 
 .numpad-key:active {

@@ -43,20 +43,34 @@
               hx-target="#calendar-grid-container"
               hx-swap="outerHTML"
               class="flex items-center border-x border-line divide-x divide-line">
-          <select name="month"
-                  aria-label="เลือกเดือน"
-                  class="h-9 pl-2.5 pr-1 bg-surface text-ink text-base sm:text-sm font-medium focus:outline-none cursor-pointer">
-            {% for m_val, m_label in month_choices %}
-              <option value="{{ m_val }}" {% if m_val == month %}selected{% endif %}>{{ m_label }}</option>
-            {% endfor %}
-          </select>
-          <select name="year"
-                  aria-label="เลือกปี"
-                  class="h-9 pl-2 pr-2 bg-surface text-ink text-base sm:text-sm font-medium tabular-nums focus:outline-none cursor-pointer">
-            {% for y_val, y_be in year_choices %}
-              <option value="{{ y_val }}" {% if y_val == year %}selected{% endif %}>{{ y_be }}</option>
-            {% endfor %}
-          </select>
+          <div class="relative inline-flex items-center">
+            <select name="month"
+                    aria-label="เลือกเดือน"
+                    class="h-9 pl-3 pr-7 appearance-none rounded-none border-0 bg-transparent text-ink text-base sm:text-sm font-medium focus:outline-none cursor-pointer">
+              {% for m_val, m_label in month_choices %}
+                <option value="{{ m_val }}" {% if m_val == month %}selected{% endif %}>{{ m_label }}</option>
+              {% endfor %}
+            </select>
+            <svg class="w-3.5 h-3.5 text-ink-muted pointer-events-none absolute right-2"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </div>
+          <div class="relative inline-flex items-center">
+            <select name="year"
+                    aria-label="เลือกปี"
+                    class="h-9 pl-3 pr-7 appearance-none rounded-none border-0 bg-transparent text-ink text-base sm:text-sm font-medium tabular-nums focus:outline-none cursor-pointer">
+              {% for y_val, y_be in year_choices %}
+                <option value="{{ y_val }}" {% if y_val == year %}selected{% endif %}>{{ y_be }}</option>
+              {% endfor %}
+            </select>
+            <svg class="w-3.5 h-3.5 text-ink-muted pointer-events-none absolute right-2"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </div>
         </form>
 
         <button type="button"

@@ -91,6 +91,7 @@ def test_calendar_month_year_filter_and_today_button(client_a, personal_ws_a, us
     html = resp.content.decode("utf-8")
     assert 'name="month"' in html
     assert 'name="year"' in html
+    assert "appearance-none rounded-none border-0 bg-transparent" in html
     assert '<option value="3" selected>' in html
     assert '<option value="2025" selected>2568</option>' in html
     assert "วันนี้" in html
@@ -145,6 +146,7 @@ def test_mobile_zoom_prevention_and_toast_wiring():
     css = (BASE_DIR / "static" / "css" / "app.css").read_text(encoding="utf-8")
     assert "touch-action: manipulation;" in css
     assert "font-size: 16px;" in css
+    assert css.count("{") == css.count("}")
 
     js = (BASE_DIR / "static" / "js" / "app.js").read_text(encoding="utf-8")
     assert 'document.body.addEventListener("showToast"' in js
