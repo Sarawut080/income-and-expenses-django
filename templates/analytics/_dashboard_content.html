@@ -60,6 +60,11 @@
         {{ total_balance|floatformat:"2g" }}
       </div>
       <div class="text-[11px] text-ink-muted mt-1">{{ wallet_balances|length }} กระเป๋าใช้งาน</div>
+      {% if archived_wallet_count > 0 %}
+        <div class="text-[10px] text-ink-muted mt-0.5 tabular-nums">
+          ไม่รวมกระเป๋าที่ซ่อน {{ archived_wallet_count }} ใบ ({{ archived_balance_total|floatformat:"2g" }} ฿)
+        </div>
+      {% endif %}
     </div>
 
     <div class="surface-card p-4">

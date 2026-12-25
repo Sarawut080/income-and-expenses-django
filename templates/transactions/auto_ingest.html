@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+
+{% block title %}รับแจ้งเตือนอัตโนมัติ{% endblock %}
+
+{% block content %}
+  <div class="mb-5">
+    <h1 class="text-xl font-semibold text-ink">รับแจ้งเตือนอัตโนมัติ (iOS Shortcuts)</h1>
+    <p class="text-xs text-ink-muted mt-0.5">รับ SMS ธนาคาร หรือแชร์รูปสลิปจาก iPhone เพื่อบันทึกยอดเงินเข้ากระเป๋าอัตโนมัติ</p>
+  </div>
+
+  <!-- 1. Pending Queue (shown when any PENDING item exists) -->
+  {% if pending_logs %}
+    <section class="mb-6">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="text-sm font-semibold text-ink">กล่องรอตรวจสอบ</h2>
+        <span class="text-xs text-warn font-medium tabular-nums">{{ pending_logs|length }} รายการ</span>
+      </div>
+      <div class="surface-card divide-y divide-line">
+        {% for log in pending_logs %}
+          <div class="p-4 space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm font-medium text-ink truncate">{{ log.parsed_note|default:log.raw_title|default:"รายการจากแจ้งเตือน" }}</div>
+                <div class="text-[11px] text-ink-muted mt-0.5">
+                  {{ log.created_at|date:"d/m/Y H:i" }} &middot; {{ log.source }}
+                  {% if log.parsed_bank_code %}&middot; {{ log.parsed_bank_code|upper }}{% endif %}
+                </div>
+              </div>
+              <div class="text-sm font-semibold tabular-nums shrink-0 {% if log.parsed_type == 'INCOME' %}text-income{% else %}text-expense{% endif %}">
+                {% if log.parsed_type == "INCOME" %}+{% else %}-{% endif %}{{ log.parsed_amount|floatformat:"2g" }} ฿
+              </div>
+            </div>
+
+            <form method="post" action="{% url 'transactions:auto_ingest_approve' log.id %}"
+                  class="flex flex-wrap items-center gap-2">
+              {% csrf_token %}
+              <select name="wallet" class="h-9 px-2.5 rounded-lg border border-line bg-surface text-xs text-ink">
+                {% for w in personal_wallets %}
+                  <option value="{{ w.id }}" {% if log.parsed_bank_code and w.icon == "bank:"|add:log.parsed_bank_code %}selected{% endif %}>{{ w.name }}</option>
+                {% endfor %}
+              </select>
+              <select name="category" class="h-9 px-2.5 rounded-lg border border-line bg-surface text-xs text-ink">
+                {% if log.parsed_type == "INCOME" %}
+                  {% for cat in personal_income_cats %}
+                    <option value="{{ cat.id }}">{{ cat.name }}</option>
+                  {% endfor %}
+                {% else %}
+                  {% for cat in personal_expense_cats %}
+                    <option value="{{ cat.id }}">{{ cat.name }}</option>
+                  {% endfor %}
+                {% endif %}
+              </select>
+              <button type="submit"
+                      class="h-9 px-3 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium">
+                ยืนยันบันทึก
+              </button>
+              <button type="submit" formaction="{% url 'transactions:auto_ingest_dismiss' log.id %}"
+                      class="h-9 px-3 rounded-lg border border-line bg-surface text-xs text-ink-secondary hover:text-expense">
+                ข้าม
+              </button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
+    <!-- 2. Webhook Credentials & Settings -->
+    <div class="lg:col-span-6 space-y-4">
+      <div class="surface-card p-5 space-y-4"
+           x-data="{
+             copied: '',
+             copy(label, val) {
+               navigator.clipboard.writeText(val);
+               this.copied = label;
+               setTimeout(() => { this.copied = ''; }, 1800);
+             }
+           }">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-ink">ลิงก์เชื่อมต่อและโทเคนส่วนตัว</h2>
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-medium {% if token_obj.is_active %}bg-income-tint text-income{% else %}bg-slate-100 text-ink-muted{% endif %}">
+            {% if token_obj.is_active %}เปิดใช้งาน{% else %}ปิดอยู่{% endif %}
+          </span>
+        </div>
+
+        <div class="space-y-2.5">
+          <div>
+            <label class="block text-[11px] text-ink-muted mb-1">1) Webhook URL — SMS / แจ้งเตือน (POST)</label>
+            <div class="flex gap-1.5">
+              <input type="text" readonly value="{{ notify_url }}"
+                     class="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-line bg-canvas text-xs text-ink tabular-nums">
+              <button type="button" @click="copy('notify', '{{ notify_url|escapejs }}')"
+                      class="px-3 h-9 rounded-lg border border-line bg-surface hover:bg-slate-50 text-xs font-medium text-ink shrink-0">
+                <span x-text="copied === 'notify' ? 'คัดลอกแล้ว' : 'คัดลอก'">คัดลอก</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-ink-muted mb-1">2) Webhook URL — แชร์สลิป 1 แตะ (POST)</label>
+            <div class="flex gap-1.5">
+              <input type="text" readonly value="{{ slip_url }}"
+                     class="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-line bg-canvas text-xs text-ink tabular-nums">
+              <button type="button" @click="copy('slip', '{{ slip_url|escapejs }}')"
+                      class="px-3 h-9 rounded-lg border border-line bg-surface hover:bg-slate-50 text-xs font-medium text-ink shrink-0">
+                <span x-text="copied === 'slip' ? 'คัดลอกแล้ว' : 'คัดลอก'">คัดลอก</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-ink-muted mb-1">Header: Authorization</label>
+            <div class="flex gap-1.5">
+              <input type="text" readonly value="Bearer {{ token_obj.token }}"
+                     class="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-line bg-canvas text-xs text-ink font-mono">
+              <button type="button" @click="copy('token', 'Bearer {{ token_obj.token|escapejs }}')"
+                      class="px-3 h-9 rounded-lg border border-line bg-surface hover:bg-slate-50 text-xs font-medium text-ink shrink-0">
+                <span x-text="copied === 'token' ? 'คัดลอกแล้ว' : 'คัดลอก'">คัดลอก</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-line flex items-center justify-between gap-2">
+          <span class="text-[11px] text-ink-muted">
+            {% if token_obj.last_used_at %}ใช้งานล่าสุด {{ token_obj.last_used_at|date:"d/m/Y H:i" }}{% else %}ยังไม่มีการส่งข้อมูลเข้า{% endif %}
+          </span>
+          <form method="post" action="{% url 'transactions:auto_ingest_rotate_token' %}"
+                onsubmit="return confirm('สร้างโทเคนใหม่? โทเคนเดิมจะใช้งานไม่ได้ทันที');">
+            {% csrf_token %}
+            <button type="submit" class="text-xs text-expense hover:underline font-medium">รีเซ็ตโทเคน</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Mode & Default Wallet/Category Settings -->
+      <form method="post" action="{% url 'transactions:auto_ingest_settings' %}"
+            class="surface-card p-5 space-y-3.5">
+        {% csrf_token %}
+        <h2 class="text-sm font-semibold text-ink">ตั้งค่าการบันทึกอัตโนมัติ</h2>
+
+        <label class="flex items-center justify-between gap-3 py-1 cursor-pointer">
+          <div>
+            <div class="text-xs font-medium text-ink">เปิดรับ Webhook</div>
+            <div class="text-[11px] text-ink-muted">อนุญาตให้ iOS Shortcuts ส่งข้อมูลเข้าบัญชีนี้</div>
+          </div>
+          <input type="checkbox" name="is_active" {% if token_obj.is_active %}checked{% endif %}
+                 class="w-4 h-4 accent-teal-700 rounded">
+        </label>
+
+        <label class="flex items-center justify-between gap-3 py-1 cursor-pointer border-t border-line pt-3">
+          <div>
+            <div class="text-xs font-medium text-ink">บันทึกอัตโนมัติทันที (Auto-Save)</div>
+            <div class="text-[11px] text-ink-muted">หากปิดไว้ รายการจะเข้ากล่องรอตรวจสอบให้กดยืนยันก่อน</div>
+          </div>
+          <input type="checkbox" name="auto_save" {% if token_obj.auto_save %}checked{% endif %}
+                 class="w-4 h-4 accent-teal-700 rounded">
+        </label>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-line">
+          <div>
+            <label class="block text-[11px] text-ink-muted mb-1">กระเป๋าสำรอง</label>
+            <select name="default_wallet" class="w-full h-9 px-2 rounded-lg border border-line bg-surface text-xs text-ink">
+              {% for w in personal_wallets %}
+                <option value="{{ w.id }}" {% if token_obj.default_wallet_id == w.id %}selected{% endif %}>{{ w.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-ink-muted mb-1">หมวดรายจ่ายเริ่มต้น</label>
+            <select name="default_expense_category" class="w-full h-9 px-2 rounded-lg border border-line bg-surface text-xs text-ink">
+              {% for cat in personal_expense_cats %}
+                <option value="{{ cat.id }}" {% if token_obj.default_expense_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-ink-muted mb-1">หมวดรายรับเริ่มต้น</label>
+            <select name="default_income_category" class="w-full h-9 px-2 rounded-lg border border-line bg-surface text-xs text-ink">
+              {% for cat in personal_income_cats %}
+                <option value="{{ cat.id }}" {% if token_obj.default_income_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <p class="text-[11px] text-ink-muted">
+          ระบบจะจับคู่โลโก้ธนาคาร (เช่น กสิกร, ไทยพาณิชย์, กรุงไทย) เข้ากระเป๋าที่ตั้งไอคอนตรงกันให้อัตโนมัติก่อนใช้กระเป๋าสำรอง
+        </p>
+
+        <button type="submit"
+                class="w-full h-9 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium transition-colors">
+          บันทึกการตั้งค่า
+        </button>
+      </form>
+    </div>
+
+    <!-- 3. Live Tester + iOS Shortcuts Setup Guide -->
+    <div class="lg:col-span-6 space-y-4">
+      <form method="post" action="{% url 'transactions:auto_ingest_test' %}"
+            class="surface-card p-5 space-y-3">
+        {% csrf_token %}
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-ink">ทดสอบอ่านข้อความแจ้งเตือน / สลิป</h2>
+          <select name="mode" class="h-8 px-2 rounded-lg border border-line bg-surface text-xs text-ink">
+            <option value="sms" {% if preview_result.mode != 'slip' %}selected{% endif %}>SMS / แจ้งเตือน</option>
+            <option value="slip" {% if preview_result.mode == 'slip' %}selected{% endif %}>ข้อความจากสลิป</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-ink-muted mb-1">หัวข้อ / ผู้ส่ง (ไม่บังคับ)</label>
+          <input type="text" name="raw_title" value="{{ preview_result.raw_title|default:'' }}"
+                 placeholder="เช่น KBank, SCB, Krungthai"
+                 class="w-full h-9 px-3 rounded-lg border border-line bg-surface text-xs text-ink">
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-ink-muted mb-1">ข้อความแจ้งเตือน หรือ ข้อความที่อ่านได้จากสลิป</label>
+          <textarea name="raw_text" rows="3" required
+                    placeholder="เช่น บัญชี xxx-x-x1234-x เงินออก 120.00 บาท คงเหลือ 4,500.00 บาท"
+                    class="w-full p-2.5 rounded-lg border border-line bg-surface text-xs text-ink">{{ preview_result.raw_text|default:'' }}</textarea>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="submit" name="action" value="preview"
+                  class="flex-1 h-9 rounded-lg border border-line bg-surface hover:bg-slate-50 text-xs font-medium text-ink">
+            ทดสอบการอ่าน
+          </button>
+          <button type="submit" name="action" value="save"
+                  class="flex-1 h-9 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium">
+            บันทึกเข้าระบบจริง
+          </button>
+        </div>
+
+        {% if preview_result %}
+          <div class="p-3 rounded-lg border text-xs space-y-1 {% if preview_result.ok %}bg-income-tint border-income/30 text-ink{% else %}bg-expense-tint border-expense/30 text-expense{% endif %}">
+            <div class="font-semibold">{{ preview_result.message }}</div>
+            {% if preview_result.ok %}
+              <div class="grid grid-cols-2 gap-1 text-[11px] text-ink-secondary pt-1">
+                <span>ประเภท: <strong class="text-ink">{{ preview_result.tx_type }}</strong></span>
+                <span>จำนวนเงิน: <strong class="text-ink tabular-nums">{{ preview_result.amount }} ฿</strong></span>
+                <span>ธนาคาร: <strong class="text-ink">{{ preview_result.bank_code|upper|default:"-" }}</strong></span>
+                <span>กระเป๋า: <strong class="text-ink">{{ preview_result.wallet|default:"-" }}</strong></span>
+                <span>หมวดหมู่: <strong class="text-ink">{{ preview_result.category|default:"-" }}</strong></span>
+                <span>อ้างอิง: <strong class="text-ink">{{ preview_result.ref|default:"-" }}</strong></span>
+              </div>
+            {% endif %}
+          </div>
+        {% endif %}
+      </form>
+
+      <!-- iOS Shortcuts Guide -->
+      <div class="surface-card p-5 space-y-3" x-data="{ tab: 'slip' }">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-ink">วิธีตั้งค่าบน iPhone (Shortcuts)</h2>
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-medium">
+            <button type="button" @click="tab = 'slip'"
+                    :class="tab === 'slip' ? 'bg-surface text-brand font-semibold' : 'text-ink-secondary'"
+                    class="px-2.5 py-1 rounded-md">แชร์สลิป (ฟรี)</button>
+            <button type="button" @click="tab = 'sms'"
+                    :class="tab === 'sms' ? 'bg-surface text-brand font-semibold' : 'text-ink-secondary'"
+                    class="px-2.5 py-1 rounded-md">ดัก SMS อัตโนมัติ</button>
+          </div>
+        </div>
+
+        <ol x-show="tab === 'slip'" class="text-xs text-ink-secondary space-y-1.5 list-decimal list-inside leading-relaxed">
+          <li>เปิดแอป <strong class="text-ink">Shortcuts (คำสั่งลัด)</strong> บน iPhone กด <strong class="text-ink">+</strong> สร้างคำสั่งใหม่ และเปิด <strong class="text-ink">Show in Share Sheet</strong> (รับเฉพาะ Images)</li>
+          <li>เพิ่ม Action: <strong class="text-ink">Extract Text from Image</strong> (เลือก Input = Shortcut Input)</li>
+          <li>เพิ่ม Action: <strong class="text-ink">Get Contents of URL</strong> ใส่ URL ของ <strong class="text-ink">แชร์สลิป 1 แตะ</strong> ด้านซ้าย</li>
+          <li>ตั้ง Method = <strong class="text-ink">POST</strong>, Headers ใส่ <code class="px-1 bg-canvas rounded">Authorization</code> = ค่า Bearer Token ด้านซ้าย</li>
+          <li>Request Body แบบ <strong class="text-ink">JSON</strong> เพิ่มฟิลด์ <code class="px-1 bg-canvas rounded">text</code> = <strong class="text-ink">Text from Image</strong></li>
+          <li>ใช้งาน: หลังโอนเงินกด <strong class="text-ink">แชร์สลิป</strong> -> เลือก Shortcut นี้ ระบบจะบันทึกยอดและหักกระเป๋าธนาคารให้ทันที</li>
+        </ol>
+
+        <ol x-show="tab === 'sms'" x-cloak class="text-xs text-ink-secondary space-y-1.5 list-decimal list-inside leading-relaxed">
+          <li>เปิดแอป <strong class="text-ink">Shortcuts</strong> -> แท็บ <strong class="text-ink">Automation</strong> -> กด <strong class="text-ink">+</strong> -> เลือก <strong class="text-ink">Message</strong></li>
+          <li>ตั้งผู้ส่งเป็นชื่อธนาคาร (เช่น KBank, SCB) หรือคำว่า <code class="px-1 bg-canvas rounded">บาท</code> และเลือก <strong class="text-ink">Run Immediately</strong></li>
+          <li>เพิ่ม Action: <strong class="text-ink">Get Contents of URL</strong> ใส่ URL ของ <strong class="text-ink">SMS / แจ้งเตือน</strong> ด้านซ้าย</li>
+          <li>Method = <strong class="text-ink">POST</strong>, Header <code class="px-1 bg-canvas rounded">Authorization</code> = Bearer Token ด้านซ้าย</li>
+          <li>Request Body แบบ <strong class="text-ink">JSON</strong> ใส่ <code class="px-1 bg-canvas rounded">title</code> = Sender และ <code class="px-1 bg-canvas rounded">text</code> = Message Content</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Recent Ingest Logs -->
+  <section class="surface-card overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-ink">ประวัติการรับแจ้งเตือนล่าสุด</h2>
+      <span class="text-xs text-ink-muted tabular-nums">{{ recent_logs|length }} รายการ</span>
+    </div>
+    {% if recent_logs %}
+      <div class="divide-y divide-line">
+        {% for log in recent_logs %}
+          <div class="px-5 py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-ink truncate">
+                {{ log.parsed_note|default:log.raw_text|truncatechars:80 }}
+              </div>
+              <div class="text-[11px] text-ink-muted mt-0.5 tabular-nums">
+                {{ log.created_at|date:"d/m/Y H:i" }} &middot; {{ log.source }}
+                {% if log.transaction %}&middot; {{ log.transaction.wallet.name }}{% endif %}
+                {% if log.error_message %}&middot; {{ log.error_message }}{% endif %}
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              {% if log.parsed_amount %}
+                <span class="text-xs font-semibold tabular-nums {% if log.parsed_type == 'INCOME' %}text-income{% else %}text-expense{% endif %}">
+                  {% if log.parsed_type == "INCOME" %}+{% else %}-{% endif %}{{ log.parsed_amount|floatformat:"2g" }}
+                </span>
+              {% endif %}
+              <span class="px-2 py-0.5 rounded text-[10px] font-semibold {% if log.status == 'SAVED' %}bg-income-tint text-income{% elif log.status == 'PENDING' %}bg-warn-tint text-warn{% elif log.status == 'DUPLICATE' %}bg-slate-100 text-ink-secondary{% else %}bg-expense-tint text-expense{% endif %}">
+                {{ log.get_status_display }}
+              </span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="py-10 text-center text-xs text-ink-muted">ยังไม่มีประวัติการรับแจ้งเตือน</div>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -1,3 +1,4 @@
+import secrets
 from decimal import Decimal
 
 from django.conf import settings
@@ -19,6 +20,10 @@ __all__ = [
     "RecurringRule",
     "MonthlyBudget",
     "NoSpendDay",
+    "IngestStatus",
+    "WebhookToken",
+    "IngestLog",
+    "generate_webhook_token",
 ]
 
 
@@ -488,3 +493,133 @@ class NoSpendDay(models.Model):
 
     def __str__(self) -> str:
         return f"{self.date} ({self.scope})"
+
+
+def generate_webhook_token() -> str:
+    """Generate a URL-safe random Bearer token for personal webhook ingestion."""
+    return secrets.token_urlsafe(32)
+
+
+class IngestStatus(models.TextChoices):
+    SAVED = "SAVED", "บันทึกแล้ว"
+    PENDING = "PENDING", "รอตรวจสอบ"
+    DUPLICATE = "DUPLICATE", "ซ้ำ (ข้ามแล้ว)"
+    IGNORED = "IGNORED", "ไม่ใช่รายการเงิน"
+    FAILED = "FAILED", "อ่านข้อมูลไม่สำเร็จ"
+
+
+class WebhookToken(models.Model):
+    """Per-user Bearer token and settings for automated SMS/Notification/Slip ingest."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="webhook_token",
+        verbose_name="ผู้ใช้",
+    )
+    token = models.CharField(
+        max_length=64,
+        unique=True,
+        default=generate_webhook_token,
+        verbose_name="โทเคน Webhook",
+    )
+    is_active = models.BooleanField(default=True, verbose_name="เปิดใช้งาน")
+    auto_save = models.BooleanField(default=True, verbose_name="บันทึกอัตโนมัติทันที")
+    default_wallet = models.ForeignKey(
+        Wallet,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="กระเป๋าสำรอง",
+    )
+    default_expense_category = models.ForeignKey(
+        Category,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="หมวดรายจ่ายเริ่มต้น",
+    )
+    default_income_category = models.ForeignKey(
+        Category,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="หมวดรายรับเริ่มต้น",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="สร้างเมื่อ")
+    last_used_at = models.DateTimeField(null=True, blank=True, verbose_name="ใช้งานล่าสุด")
+
+    class Meta:
+        verbose_name = "Webhook Token"
+        verbose_name_plural = "Webhook Tokens"
+
+    def __str__(self) -> str:
+        return f"WebhookToken({self.user_id}, active={self.is_active})"
+
+
+class IngestLog(models.Model):
+    """Audit trail and pending review queue for ingested SMS, notifications, and slips."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="ingest_logs",
+        verbose_name="ผู้ใช้",
+    )
+    source = models.CharField(max_length=40, default="webhook", verbose_name="แหล่งที่มา")
+    raw_title = models.CharField(max_length=160, blank=True, verbose_name="หัวข้อ")
+    raw_text = models.TextField(verbose_name="ข้อความต้นฉบับ")
+    dedupe_hash = models.CharField(max_length=64, db_index=True, verbose_name="แฮชกันซ้ำ")
+    parsed_type = models.CharField(
+        max_length=16,
+        choices=CategoryType.choices,
+        blank=True,
+        verbose_name="ประเภทที่อ่านได้",
+    )
+    parsed_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name="จำนวนเงินที่อ่านได้",
+    )
+    parsed_bank_code = models.CharField(max_length=16, blank=True, verbose_name="รหัสธนาคาร")
+    parsed_note = models.CharField(max_length=200, blank=True, verbose_name="หมายเหตุที่อ่านได้")
+    parsed_ref = models.CharField(max_length=100, blank=True, verbose_name="เลขอ้างอิง")
+    status = models.CharField(
+        max_length=16,
+        choices=IngestStatus.choices,
+        default=IngestStatus.PENDING,
+        verbose_name="สถานะ",
+    )
+    transaction = models.OneToOneField(
+        Transaction,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="ingest_log",
+        verbose_name="รายการที่บันทึก",
+    )
+    error_message = models.CharField(max_length=255, blank=True, verbose_name="ข้อผิดพลาด")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="เวลาที่รับเข้า")
+
+    class Meta:
+        verbose_name = "บันทึกการรับแจ้งเตือน"
+        verbose_name_plural = "บันทึกการรับแจ้งเตือน"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["user", "-created_at"],
+                name="idx_ingest_user_created",
+            ),
+            models.Index(
+                fields=["user", "dedupe_hash", "-created_at"],
+                name="idx_ingest_user_dedupe",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source} [{self.status}] {self.parsed_amount or '-'}"

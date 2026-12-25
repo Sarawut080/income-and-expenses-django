@@ -38,7 +38,7 @@ class WalletForm(forms.Form):
         decimal_places=2,
         initial=Decimal("0.00"),
         required=False,
-        label="ยอดยกมา",
+        label="ยอดเงินในบัญชีจริง (บาท)",
     )
     currency = forms.CharField(max_length=3, initial="THB", required=False, label="สกุลเงิน")
     icon = forms.CharField(max_length=40, initial="wallet", required=False, label="ไอคอน")
@@ -54,6 +54,30 @@ class WalletForm(forms.Form):
         if val in VALID_WALLET_ICON_VALUES:
             return val
         return "wallet"
+
+
+class WalletUpdateForm(forms.Form):
+    name = forms.CharField(max_length=100, label="ชื่อกระเป๋า")
+    currency = forms.CharField(max_length=3, initial="THB", required=False, label="สกุลเงิน")
+    icon = forms.CharField(max_length=40, initial="wallet", required=False, label="ไอคอน")
+
+    def clean_currency(self):
+        return (self.cleaned_data.get("currency") or "THB").strip().upper()[:3]
+
+    def clean_icon(self):
+        val = (self.cleaned_data.get("icon") or "wallet").strip()[:40]
+        if val in VALID_WALLET_ICON_VALUES:
+            return val
+        return "wallet"
+
+
+class WalletReconcileForm(forms.Form):
+    actual_balance = forms.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        label="ยอดเงินจริงในบัญชีตอนนี้ (บาท)",
+    )
+    note = forms.CharField(max_length=200, required=False, label="หมายเหตุ")
 
 
 class CategoryForm(forms.Form):

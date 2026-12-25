@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from apps.accounts.models import Scope
@@ -211,6 +211,8 @@ class TransactionService:
             else _get_scoped_wallet(workspace, user, wallet)
         )
         wallet_obj = _get_scoped_wallet(workspace, user, wallet_obj.id)
+        if wallet_obj.is_archived:
+            raise ValidationError("กระเป๋านี้ถูกเก็บเข้าคลังแล้ว กู้คืนก่อนบันทึก")
 
         dest_obj = None
         cat_obj = None
@@ -224,6 +226,8 @@ class TransactionService:
                 else _get_scoped_wallet(workspace, user, destination_wallet)
             )
             dest_obj = _get_scoped_wallet(workspace, user, dest_raw.id)
+            if dest_obj.is_archived:
+                raise ValidationError("กระเป๋าปลายทางถูกเก็บเข้าคลังแล้ว")
             if dest_obj.id == wallet_obj.id:
                 raise ValidationError("กระเป๋าต้นทางและปลายทางต้องต่างกัน")
         else:
@@ -235,6 +239,8 @@ class TransactionService:
                 else _get_scoped_category(workspace, user, category)
             )
             cat_obj = _get_scoped_category(workspace, user, cat_raw.id)
+            if cat_obj.type != tx_type:
+                raise ValidationError("หมวดหมู่ไม่ตรงกับประเภทรายการ")
 
         tx = Transaction.objects.create(
             wallet=wallet_obj,
@@ -289,6 +295,8 @@ class TransactionService:
             else _get_scoped_wallet(workspace, user, wallet)
         )
         wallet_obj = _get_scoped_wallet(workspace, user, wallet_raw.id)
+        if wallet_obj.id != tx.wallet_id and wallet_obj.is_archived:
+            raise ValidationError("กระเป๋านี้ถูกเก็บเข้าคลังแล้ว กู้คืนก่อนบันทึก")
 
         dest_obj = None
         cat_obj = None
@@ -301,6 +309,8 @@ class TransactionService:
                 else _get_scoped_wallet(workspace, user, destination_wallet)
             )
             dest_obj = _get_scoped_wallet(workspace, user, dest_raw.id)
+            if dest_obj.id != tx.destination_wallet_id and dest_obj.is_archived:
+                raise ValidationError("กระเป๋าปลายทางถูกเก็บเข้าคลังแล้ว")
             if dest_obj.id == wallet_obj.id:
                 raise ValidationError("กระเป๋าต้นทางและปลายทางต้องต่างกัน")
         else:
@@ -312,6 +322,8 @@ class TransactionService:
                 else _get_scoped_category(workspace, user, category)
             )
             cat_obj = _get_scoped_category(workspace, user, cat_raw.id)
+            if cat_obj.type != tx_type:
+                raise ValidationError("หมวดหมู่ไม่ตรงกับประเภทรายการ")
 
         tx.type = tx_type
         tx.amount = amount
@@ -393,6 +405,118 @@ class TransactionService:
             transaction_date=timezone.localdate(),
             note=tpl.title,
         )
+
+    @staticmethod
+    @transaction.atomic
+    def delete_wallet(workspace, user, wallet_id: int) -> dict:
+        """Delete a wallet along with all transactions, quick templates, and recurring rules."""
+        wallet = _get_scoped_wallet(workspace, user, wallet_id)
+        wallet_name = wallet.name
+
+        deleted_quick, _ = QuickTemplate.objects.filter(wallet=wallet).delete()
+        deleted_recurring, _ = RecurringRule.objects.filter(wallet=wallet).delete()
+        deleted_tx, _ = Transaction.objects.filter(
+            Q(wallet=wallet) | Q(destination_wallet=wallet)
+        ).delete()
+        wallet.delete()
+        return {
+            "wallet_name": wallet_name,
+            "deleted_tx": deleted_tx,
+            "deleted_quick": deleted_quick,
+            "deleted_recurring": deleted_recurring,
+        }
+
+    @staticmethod
+    def _get_or_create_adjust_category(workspace, user, cat_type: str) -> Category:
+        if workspace.is_household:
+            cat, _ = Category.objects.get_or_create(
+                scope=Scope.HOUSEHOLD,
+                household=workspace.household,
+                type=cat_type,
+                name="ปรับยอด",
+                defaults={
+                    "owner": None,
+                    "icon": "scale",
+                    "color_hex": "#0F766E" if cat_type == CategoryType.INCOME else "#475569",
+                    "is_system": True,
+                },
+            )
+            return cat
+        cat, _ = Category.objects.get_or_create(
+            scope=Scope.PERSONAL,
+            owner=user,
+            household=None,
+            type=cat_type,
+            name="ปรับยอด",
+            defaults={
+                "icon": "scale",
+                "color_hex": "#0F766E" if cat_type == CategoryType.INCOME else "#475569",
+                "is_system": True,
+            },
+        )
+        return cat
+
+    @staticmethod
+    @transaction.atomic
+    def reconcile_wallet_balance(
+        workspace,
+        user,
+        wallet_id: int,
+        actual_balance: Decimal,
+        note: str = "",
+    ) -> tuple[Transaction | None, Decimal]:
+        """Create an adjustment transaction so wallet balance matches actual_balance."""
+        wallet = _get_scoped_wallet(workspace, user, wallet_id)
+        if wallet.is_archived:
+            raise ValidationError("กู้คืนกระเป๋าก่อนปรับยอด")
+
+        out_agg = Transaction.objects.filter(wallet=wallet).aggregate(
+            income=Sum(
+                "amount",
+                filter=Q(type=TransactionType.INCOME),
+                default=Decimal("0.00"),
+            ),
+            expense=Sum(
+                "amount",
+                filter=Q(type=TransactionType.EXPENSE),
+                default=Decimal("0.00"),
+            ),
+            transfer_out=Sum(
+                "amount",
+                filter=Q(type=TransactionType.TRANSFER),
+                default=Decimal("0.00"),
+            ),
+        )
+        transfer_in = Transaction.objects.filter(
+            type=TransactionType.TRANSFER,
+            destination_wallet=wallet,
+        ).aggregate(total=Sum("amount", default=Decimal("0.00")))["total"]
+
+        current_balance = (
+            wallet.initial_balance
+            + out_agg["income"]
+            - out_agg["expense"]
+            - out_agg["transfer_out"]
+            + transfer_in
+        )
+        diff = actual_balance - current_balance
+        if diff == Decimal("0.00"):
+            return None, Decimal("0.00")
+
+        tx_type = TransactionType.INCOME if diff > 0 else TransactionType.EXPENSE
+        category = TransactionService._get_or_create_adjust_category(workspace, user, tx_type)
+        tx = Transaction.objects.create(
+            wallet=wallet,
+            category=category,
+            created_by=user,
+            household=workspace.household if workspace.is_household else None,
+            scope=Scope.HOUSEHOLD if workspace.is_household else Scope.PERSONAL,
+            type=tx_type,
+            amount=abs(diff),
+            transaction_date=timezone.localdate(),
+            note=(note or "").strip() or "ปรับยอดตามบัญชีจริง",
+        )
+        return tx, diff
 
     @staticmethod
     @transaction.atomic

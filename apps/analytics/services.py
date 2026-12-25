@@ -156,6 +156,7 @@ def get_wallet_balances(workspace, user, include_archived: bool = False) -> list
                 filter=Q(type=TransactionType.TRANSFER),
                 default=Decimal("0.00"),
             ),
+            tx_out_count=Count("id"),
         )
     )
     out_map = {row["wallet_id"]: row for row in out_agg}
@@ -168,17 +169,20 @@ def get_wallet_balances(workspace, user, include_archived: bool = False) -> list
         .values("destination_wallet_id")
         .annotate(
             transfer_in=Sum("amount", default=Decimal("0.00")),
+            tx_in_count=Count("id"),
         )
     )
-    in_map = {row["destination_wallet_id"]: row["transfer_in"] for row in in_agg}
+    in_map = {row["destination_wallet_id"]: row for row in in_agg}
 
     results = []
     for wallet in wallets:
         row = out_map.get(wallet.id, {})
+        in_row = in_map.get(wallet.id, {})
         income = row.get("income", Decimal("0.00"))
         expense = row.get("expense", Decimal("0.00"))
         transfer_out = row.get("transfer_out", Decimal("0.00"))
-        transfer_in = in_map.get(wallet.id, Decimal("0.00"))
+        transfer_in = in_row.get("transfer_in", Decimal("0.00"))
+        tx_count = row.get("tx_out_count", 0) + in_row.get("tx_in_count", 0)
         balance = wallet.initial_balance + income - expense - transfer_out + transfer_in
         results.append(
             {
@@ -187,6 +191,7 @@ def get_wallet_balances(workspace, user, include_archived: bool = False) -> list
                 "expense": expense,
                 "transfer_out": transfer_out,
                 "transfer_in": transfer_in,
+                "tx_count": tx_count,
                 "balance": balance,
             }
         )
@@ -292,8 +297,14 @@ def get_dashboard_summary(workspace, user, month_key: str | None = None) -> dict
     tx_qs = _scoped_tx_qs(workspace, user)
     month_tx_qs = tx_qs.filter(transaction_date__range=(start_date, end_date))
 
-    wallet_balances = get_wallet_balances(workspace, user, include_archived=False)
+    all_wallet_balances = get_wallet_balances(workspace, user, include_archived=True)
+    wallet_balances = [w for w in all_wallet_balances if not w["wallet"].is_archived]
+    archived_wallet_balances = [w for w in all_wallet_balances if w["wallet"].is_archived]
     total_balance = sum((w["balance"] for w in wallet_balances), Decimal("0.00"))
+    archived_wallet_count = len(archived_wallet_balances)
+    archived_balance_total = sum(
+        (w["balance"] for w in archived_wallet_balances), Decimal("0.00")
+    )
 
     month_totals = month_tx_qs.aggregate(
         income=Sum(
@@ -466,6 +477,8 @@ def get_dashboard_summary(workspace, user, month_key: str | None = None) -> dict
         "next_month_key": f"{next_y:04d}-{next_m:02d}",
         "total_balance": total_balance,
         "wallet_balances": wallet_balances,
+        "archived_wallet_count": archived_wallet_count,
+        "archived_balance_total": archived_balance_total,
         "month_income": month_income,
         "month_expense": month_expense,
         "month_net": month_net,

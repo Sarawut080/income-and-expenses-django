@@ -15,8 +15,13 @@
              editOpen: false,
              editAction: '',
              editName: '',
-             editBalance: '0.00',
              editCurrency: 'THB',
+             reconcileOpen: false,
+             reconcileAction: '',
+             reconcileName: '',
+             reconcileCurrent: '0.00',
+             reconcileActual: '',
+             reconcileNote: '',
              icon: 'wallet',
              iconTab: 'general',
              labels: {
@@ -32,38 +37,53 @@
              openEdit(btn) {
                this.editAction = btn.dataset.action;
                this.editName = btn.dataset.name;
-               this.editBalance = btn.dataset.balance;
                this.editCurrency = btn.dataset.currency || 'THB';
                this.icon = btn.dataset.icon || 'wallet';
                this.iconTab = this.icon.startsWith('bank:') ? 'bank' : 'general';
                this.editOpen = true;
                this.$nextTick(() => { if (window.refreshLucide) window.refreshLucide(); });
+             },
+             openReconcile(btn) {
+               this.reconcileAction = btn.dataset.action;
+               this.reconcileName = btn.dataset.name;
+               this.reconcileCurrent = btn.dataset.current;
+               this.reconcileActual = btn.dataset.currentRaw;
+               this.reconcileNote = '';
+               this.reconcileOpen = true;
+               this.$nextTick(() => { if (window.refreshLucide) window.refreshLucide(); });
              }
            }"
-           @keydown.escape.window="if (editOpen) editOpen = false">
+           @keydown.escape.window="if (editOpen) editOpen = false; if (reconcileOpen) reconcileOpen = false;">
     <div class="flex items-center justify-between mb-3">
-      <h2 class="text-sm font-semibold text-ink">กระเป๋าเงิน</h2>
-      <span class="text-xs text-ink-muted">{{ wallet_balances|length }} รายการ</span>
+      <h2 class="text-sm font-semibold text-ink">กระเป๋าเงินที่ใช้งาน</h2>
+      <span class="text-xs text-ink-muted tabular-nums">{{ active_wallet_balances|length }} รายการ</span>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
-      {% for item in wallet_balances %}
-        <div class="surface-card p-4 flex flex-col justify-between {% if item.wallet.is_archived %}opacity-60{% endif %}">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-5">
+      {% for item in active_wallet_balances %}
+        <div class="surface-card p-4 flex flex-col justify-between">
           <div class="flex items-start justify-between gap-2 mb-3">
             <div class="flex items-center gap-2.5 min-w-0">
               {% wallet_icon item.wallet.icon size="md" %}
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-ink truncate">{{ item.wallet.name }}</div>
-                <div class="text-[11px] text-ink-muted">
-                  {% if item.wallet.is_archived %}เก็บเข้าคลัง{% else %}{{ item.wallet.currency }}{% endif %}
-                </div>
+                <div class="text-[11px] text-ink-muted">{{ item.wallet.currency }}</div>
               </div>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button type="button"
+                      data-action="{% url 'transactions:wallet_reconcile' item.wallet.id %}"
+                      data-name="{{ item.wallet.name }}"
+                      data-current="{{ item.balance|floatformat:'2g' }}"
+                      data-current-raw="{{ item.balance|stringformat:'.2f' }}"
+                      @click="openReconcile($el)"
+                      title="ปรับยอดตามบัญชีจริง"
+                      class="p-1.5 rounded-lg text-ink-muted hover:text-brand hover:bg-brand-tint transition-colors">
+                <i data-lucide="scale" class="w-4 h-4"></i>
+              </button>
               <button type="button"
                       data-action="{% url 'transactions:wallet_update' item.wallet.id %}"
                       data-name="{{ item.wallet.name }}"
-                      data-balance="{{ item.wallet.initial_balance }}"
                       data-currency="{{ item.wallet.currency }}"
                       data-icon="{{ item.wallet.icon }}"
                       @click="openEdit($el)"
@@ -73,9 +93,17 @@
               </button>
               <form method="post" action="{% url 'transactions:wallet_archive' item.wallet.id %}">
                 {% csrf_token %}
-                <button type="submit" title="{% if item.wallet.is_archived %}กู้คืน{% else %}เก็บเข้าคลัง{% endif %}"
+                <button type="submit" title="เก็บเข้าคลัง"
                         class="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-slate-100">
-                  <i data-lucide="{% if item.wallet.is_archived %}archive-restore{% else %}archive{% endif %}" class="w-4 h-4"></i>
+                  <i data-lucide="archive" class="w-4 h-4"></i>
+                </button>
+              </form>
+              <form method="post" action="{% url 'transactions:wallet_delete' item.wallet.id %}"
+                    onsubmit="return confirm('{% if item.tx_count > 0 %}ยืนยันลบกระเป๋า &quot;{{ item.wallet.name|escapejs }}&quot; พร้อมรายการ {{ item.tx_count }} รายการและปุ่มด่วนที่ผูกอยู่ทั้งหมด?{% else %}ยืนยันลบกระเป๋า &quot;{{ item.wallet.name|escapejs }}&quot;?{% endif %}');">
+                {% csrf_token %}
+                <button type="submit" title="ลบกระเป๋า"
+                        class="p-1.5 rounded-lg text-ink-muted hover:text-expense hover:bg-expense-tint transition-colors">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
               </form>
             </div>
@@ -83,18 +111,66 @@
           <div class="text-xl font-semibold text-ink tabular-nums">
             {{ item.balance|floatformat:"2g" }} <span class="text-xs font-normal text-ink-muted">฿</span>
           </div>
-          <div class="mt-2 pt-2 border-t border-line flex items-center justify-between text-[11px] text-ink-muted tabular-nums">
+          <div class="mt-2 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-ink-muted tabular-nums">
             <span class="text-income">+{{ item.income|floatformat:"0g" }}</span>
             <span class="text-expense">-{{ item.expense|floatformat:"0g" }}</span>
-            <span>เริ่มต้น {{ item.wallet.initial_balance|floatformat:"0g" }}</span>
+            <span>ยกมา {{ item.wallet.initial_balance|floatformat:"0g" }}</span>
           </div>
         </div>
       {% empty %}
         <div class="surface-card p-6 text-center text-xs text-ink-muted sm:col-span-2 lg:col-span-3">
-          ยังไม่มีกระเป๋าเงิน
+          ยังไม่มีกระเป๋าเงินที่ใช้งาน
         </div>
       {% endfor %}
     </div>
+
+    {% if archived_wallet_balances %}
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-xs font-semibold text-ink-secondary">กระเป๋าที่เก็บเข้าคลัง (ซ่อนไว้)</h3>
+          <span class="text-[11px] text-ink-muted tabular-nums">{{ archived_wallet_balances|length }} รายการ</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {% for item in archived_wallet_balances %}
+            <div class="surface-card p-4 flex flex-col justify-between bg-canvas">
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5 min-w-0 opacity-75">
+                  {% wallet_icon item.wallet.icon size="md" %}
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold text-ink truncate">{{ item.wallet.name }}</div>
+                    <div class="text-[11px] text-ink-muted">เก็บเข้าคลัง</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <form method="post" action="{% url 'transactions:wallet_archive' item.wallet.id %}">
+                    {% csrf_token %}
+                    <button type="submit" title="กู้คืน"
+                            class="p-1.5 rounded-lg text-ink-secondary hover:text-brand hover:bg-brand-tint transition-colors">
+                      <i data-lucide="archive-restore" class="w-4 h-4"></i>
+                    </button>
+                  </form>
+                  <form method="post" action="{% url 'transactions:wallet_delete' item.wallet.id %}"
+                        onsubmit="return confirm('{% if item.tx_count > 0 %}ยืนยันลบกระเป๋า &quot;{{ item.wallet.name|escapejs }}&quot; พร้อมรายการ {{ item.tx_count }} รายการและปุ่มด่วนที่ผูกอยู่ทั้งหมด?{% else %}ยืนยันลบกระเป๋า &quot;{{ item.wallet.name|escapejs }}&quot;?{% endif %}');">
+                    {% csrf_token %}
+                    <button type="submit" title="ลบถาวร"
+                            class="p-1.5 rounded-lg text-expense hover:bg-expense-tint transition-colors">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </form>
+                </div>
+              </div>
+              <div class="text-lg font-semibold text-ink-secondary tabular-nums">
+                {{ item.balance|floatformat:"2g" }} <span class="text-xs font-normal text-ink-muted">฿</span>
+              </div>
+              <div class="mt-2 pt-2 border-t border-line flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-ink-muted tabular-nums">
+                <span>{{ item.tx_count }} รายการ</span>
+                <span>ยกมา {{ item.wallet.initial_balance|floatformat:"0g" }}</span>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
 
     <!-- Add Wallet Form -->
     <form method="post" action="{% url 'transactions:wallet_create' %}"
@@ -124,8 +200,8 @@
                  class="w-full h-10 sm:h-9 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink">
         </div>
         <div class="sm:col-span-4">
-          <label class="block text-[11px] text-ink-muted mb-1">ยอดเริ่มต้น (บาท)</label>
-          <input type="number" step="0.01" name="initial_balance" value="0.00"
+          <label class="block text-[11px] text-ink-muted mb-1">ยอดเงินในบัญชีจริง (บาท)</label>
+          <input type="number" step="0.01" name="initial_balance" value="0.00" placeholder="0.00"
                  class="w-full h-10 sm:h-9 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm tabular-nums text-ink">
         </div>
         <div class="sm:col-span-2">
@@ -142,7 +218,7 @@
       </div>
     </form>
 
-    <!-- Edit Wallet Modal -->
+    <!-- Edit Wallet Modal (no initial_balance field) -->
     <div x-show="editOpen" x-cloak class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div x-show="editOpen" @click="editOpen = false" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"></div>
       <form method="post" :action="editAction"
@@ -160,17 +236,10 @@
         </div>
 
         <div class="p-4 space-y-3 overflow-y-auto">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-[11px] text-ink-muted mb-1">ชื่อกระเป๋า</label>
-              <input type="text" name="name" x-model="editName" required
-                     class="w-full h-10 sm:h-9 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink">
-            </div>
-            <div>
-              <label class="block text-[11px] text-ink-muted mb-1">ยอดเริ่มต้น (บาท)</label>
-              <input type="number" step="0.01" name="initial_balance" x-model="editBalance"
-                     class="w-full h-10 sm:h-9 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm tabular-nums text-ink">
-            </div>
+          <div>
+            <label class="block text-[11px] text-ink-muted mb-1">ชื่อกระเป๋า</label>
+            <input type="text" name="name" x-model="editName" required
+                   class="w-full h-10 sm:h-9 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink">
           </div>
 
           <div>
@@ -187,6 +256,52 @@
           <button type="submit"
                   class="px-4 h-9 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium">
             บันทึกการแก้ไข
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Reconcile Actual Balance Modal -->
+    <div x-show="reconcileOpen" x-cloak class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div x-show="reconcileOpen" @click="reconcileOpen = false" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"></div>
+      <form method="post" :action="reconcileAction"
+            x-show="reconcileOpen"
+            class="relative z-10 w-full sm:max-w-md bg-surface border border-line rounded-t-2xl sm:rounded-2xl overflow-hidden">
+        {% csrf_token %}
+        <div class="px-4 py-3 border-b border-line flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-ink">ปรับยอดตามบัญชีจริง</h3>
+          <button type="button" @click="reconcileOpen = false" class="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-slate-100">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="p-4 space-y-3">
+          <div class="px-3 py-2.5 rounded-lg bg-canvas border border-line flex items-center justify-between text-xs">
+            <span class="text-ink-secondary truncate" x-text="reconcileName"></span>
+            <span class="font-semibold text-ink tabular-nums shrink-0" x-text="reconcileCurrent + ' ฿'"></span>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-ink-muted mb-1">ยอดเงินจริงในบัญชีตอนนี้ (บาท)</label>
+            <input type="number" step="0.01" name="actual_balance" x-model="reconcileActual" required
+                   class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm tabular-nums text-ink">
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-ink-muted mb-1">หมายเหตุ</label>
+            <input type="text" name="note" x-model="reconcileNote" placeholder="ปรับยอดตามบัญชีจริง"
+                   class="w-full h-10 px-3 rounded-lg border border-line bg-surface text-base sm:text-sm text-ink placeholder:text-ink-muted">
+          </div>
+        </div>
+
+        <div class="px-4 py-3 border-t border-line bg-canvas flex items-center justify-end gap-2 pb-safe">
+          <button type="button" @click="reconcileOpen = false"
+                  class="px-4 h-9 rounded-lg border border-line bg-surface text-xs font-medium text-ink-secondary hover:bg-slate-50">
+            ยกเลิก
+          </button>
+          <button type="submit"
+                  class="px-4 h-9 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium">
+            บันทึกยอดจริง
           </button>
         </div>
       </form>

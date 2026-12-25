@@ -2,12 +2,14 @@ from django.contrib import admin
 
 from .models import (
     Category,
+    IngestLog,
     MonthlyBudget,
     NoSpendDay,
     QuickTemplate,
     RecurringRule,
     Transaction,
     Wallet,
+    WebhookToken,
 )
 
 
@@ -77,3 +79,25 @@ class MonthlyBudgetAdmin(admin.ModelAdmin):
 class NoSpendDayAdmin(admin.ModelAdmin):
     list_display = ("date", "scope", "user", "household", "created_at")
     list_filter = ("scope", "date")
+
+
+@admin.register(WebhookToken)
+class WebhookTokenAdmin(admin.ModelAdmin):
+    list_display = ("user", "is_active", "auto_save", "default_wallet", "last_used_at")
+    list_filter = ("is_active", "auto_save")
+
+
+@admin.register(IngestLog)
+class IngestLogAdmin(admin.ModelAdmin):
+    list_display = (
+        "created_at",
+        "user",
+        "source",
+        "status",
+        "parsed_bank_code",
+        "parsed_type",
+        "parsed_amount",
+        "transaction",
+    )
+    list_filter = ("status", "source", "parsed_bank_code")
+    search_fields = ("raw_title", "raw_text", "parsed_ref")

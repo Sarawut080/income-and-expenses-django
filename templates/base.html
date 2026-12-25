@@ -114,6 +114,12 @@
           <span>รายการประจำ</span>
         </a>
 
+        <a href="{% url 'transactions:auto_ingest' %}"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {% if app_name == 'transactions' and url_name == 'auto_ingest' %}nav-link-active{% else %}text-ink-secondary hover:bg-slate-100 hover:text-ink{% endif %}">
+          <i data-lucide="bell-ring" class="w-4 h-4 shrink-0"></i>
+          <span>รับแจ้งเตือนอัตโนมัติ</span>
+        </a>
+
         <div class="pt-3 mt-3 border-t border-line space-y-1">
           <a href="{% url 'households:manage' %}"
              class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors {% if app_name == 'households' %}nav-link-active{% else %}text-ink-secondary hover:bg-slate-100 hover:text-ink{% endif %}">
@@ -234,6 +240,10 @@
 
         <!-- Right: Primary CTA + Mobile Settings Link -->
         <div class="flex items-center gap-2 shrink-0">
+          <a href="{% url 'transactions:auto_ingest' %}" title="รับแจ้งเตือนอัตโนมัติ"
+             class="lg:hidden p-2 rounded-lg text-ink-secondary hover:bg-slate-100">
+            <i data-lucide="bell-ring" class="w-4 h-4"></i>
+          </a>
           <a href="{% url 'households:manage' %}" title="ครัวเรือน"
              class="lg:hidden p-2 rounded-lg text-ink-secondary hover:bg-slate-100">
             <i data-lucide="users" class="w-4 h-4"></i>
